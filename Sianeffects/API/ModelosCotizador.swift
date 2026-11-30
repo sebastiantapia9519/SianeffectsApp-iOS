@@ -56,6 +56,30 @@ struct Componente: Codable, Hashable {
     var valor: Double?
 }
 
+extension Componente {
+    /// La web guarda el id a veces como número y a veces como texto.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func numero(_ k: CodingKeys) -> Double? {
+            if let d = try? c.decodeIfPresent(Double.self, forKey: k) { return d }
+            if let s = try? c.decodeIfPresent(String.self, forKey: k) { return Double(s) }
+            return nil
+        }
+        tipo = (try? c.decode(String.self, forKey: .tipo)) ?? ""
+        nombre = try? c.decodeIfPresent(String.self, forKey: .nombre)
+        if let s = try? c.decodeIfPresent(String.self, forKey: .id) {
+            id = s
+        } else if let n = try? c.decodeIfPresent(Int.self, forKey: .id) {
+            id = String(n)
+        } else {
+            id = nil
+        }
+        cantidad = numero(.cantidad)
+        costo = numero(.costo)
+        valor = numero(.valor)
+    }
+}
+
 struct Calculo: Codable, Equatable {
     let costoUnitario: Double
     let precioSugerido: Double
@@ -92,16 +116,20 @@ struct ProductoCarrito: Identifiable, Codable, Hashable {
     var precioUnitario: Double
     var costoUnitario: Double
     var composicion: [Componente]
+    var esCortesia: Bool?
 
     var subtotal: Double { cantidad * precioUnitario }
 
     enum CodingKeys: String, CodingKey {
         case concepto, cantidad, composicion
-        case precioUnitario = "precio_unitario", costoUnitario = "costo_unitario"
+        case precioUnitario = "precio_unitario", costoUnitario = "costo_unitario", esCortesia = "es_cortesia"
     }
 }
 
 struct PeticionGuardar: Encodable {
+    /// Con id se edita ese folio (igual que "Editar" en el historial de la web).
+    var id: Int? = nil
+    var clienteId: Int? = nil
     let cliente: String
     let estado: String
     let pagoInicial: Double
@@ -111,7 +139,8 @@ struct PeticionGuardar: Encodable {
     let items: [ProductoCarrito]
 
     enum CodingKeys: String, CodingKey {
-        case cliente, estado, envio, items
+        case id, cliente, estado, envio, items
+        case clienteId = "cliente_id"
         case pagoInicial = "pago_inicial", descuentoPorcentaje = "descuento_porcentaje", taxPercent = "tax_percent"
     }
 }
@@ -147,24 +176,41 @@ struct CotizacionDetalle: Decodable {
         let concepto: String
         let cantidad: Double?
         let precioUnitario: Double?
+        let costoUnitario: Double?
         let subtotal: Double?
         let esCortesia: Bool
+        let composicion: [Componente]
 
         enum CodingKeys: String, CodingKey {
-            case concepto, cantidad, subtotal
-            case precioUnitario = "precio_unitario", esCortesia = "es_cortesia"
+            case concepto, cantidad, subtotal, composicion
+            case precioUnitario = "precio_unitario", costoUnitario = "costo_unitario", esCortesia = "es_cortesia"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            concepto = try c.decode(String.self, forKey: .concepto)
+            cantidad = try c.decodeIfPresent(Double.self, forKey: .cantidad)
+            precioUnitario = try c.decodeIfPresent(Double.self, forKey: .precioUnitario)
+            costoUnitario = try c.decodeIfPresent(Double.self, forKey: .costoUnitario)
+            subtotal = try c.decodeIfPresent(Double.self, forKey: .subtotal)
+            esCortesia = (try? c.decodeIfPresent(Bool.self, forKey: .esCortesia)) ?? false
+            // Folios viejos pueden traer la receta en otro formato: que no impida abrir el ticket
+            composicion = (try? c.decodeIfPresent([Componente].self, forKey: .composicion)) ?? []
         }
     }
 
     let id: Int
     let cliente: String?
+    let clienteId: Int?
     let fecha: String?
     let vence: String?
     let estado: String
+    let estadoPedido: String?
     let subtotal: Double?
     let envio: Double?
     let descuentoMonto: Double?
     let impuestos: Double?
+    let taxPercent: Double?
     let total: Double?
     let montoPagado: Double?
     let saldoPendiente: Double?
@@ -172,13 +218,30 @@ struct CotizacionDetalle: Decodable {
     let ticketUrl: String
     let ticket: TicketInfo?
     let items: [Item]
+    // Logística y cliente
+    let fechaEntrega: String?
+    /// Hora de México "YYYY-MM-DDTHH:MM", igual que el input datetime-local de la web.
+    let fechaEntregaLocal: String?
+    let metodoEntrega: String?
+    let notasPedido: String?
+    let contacto: String?
+    let plataforma: String?
+    let notasCliente: String?
 
     enum CodingKeys: String, CodingKey {
         case id, cliente, fecha, vence, estado, subtotal, envio, impuestos, total, items, ticket
+        case contacto, plataforma
+        case clienteId = "cliente_id", estadoPedido = "estado_pedido", taxPercent = "tax_percent"
         case descuentoMonto = "descuento_monto", montoPagado = "monto_pagado"
         case saldoPendiente = "saldo_pendiente", ticketUrl = "ticket_url"
         case descuentoPorcentaje = "descuento_porcentaje"
+        case fechaEntrega = "fecha_entrega", fechaEntregaLocal = "fecha_entrega_local"
+        case metodoEntrega = "metodo_entrega", notasPedido = "notas_pedido", notasCliente = "notas_cliente"
     }
+
+    var anulada: Bool { estado == "cancelada" }
+    var esCotizacion: Bool { estado == "cotizacion" }
+    var debe: Double { anulada ? 0 : max(saldoPendiente ?? 0, 0) }
 }
 
 /// Lo que pinta la página /ticket/<id> de la web: datos del negocio y fechas ya formateadas.

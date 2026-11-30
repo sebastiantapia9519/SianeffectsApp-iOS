@@ -5,8 +5,13 @@ import UIKit
 struct DetalleCotizacionView: View {
     @Environment(Sesion.self) private var sesion
     let id: Int
+    /// "Editar": carga el folio en el cotizador.
+    var alEditar: ((CotizacionDetalle) -> Void)?
+    /// Avisa al historial que algo cambió para recargar la lista.
+    var alCambiar: (() -> Void)?
 
     @State private var detalle: CotizacionDetalle?
+    @State private var aviso: String?
     @State private var logo: UIImage?
     @State private var imagen: UIImage?
     @State private var error: String?
@@ -19,6 +24,14 @@ struct DetalleCotizacionView: View {
                         .compositingGroup()
                         .shadow(color: .black.opacity(0.1), radius: 12, y: 10)
                     botones(detalle)
+                    AccionesFolio(d: detalle, alCambiar: { texto in
+                        Task {
+                            await cargar()
+                            mostrar(texto)
+                            alCambiar?()
+                        }
+                    }, alEditar: alEditar)
+                    .padding(.top, 6)
                 }
                 .padding(.vertical, 20)
                 .frame(maxWidth: .infinity)
@@ -39,6 +52,18 @@ struct DetalleCotizacionView: View {
         .background(Color(claro: 0xE0E0E0, oscuro: 0x0F172A).ignoresSafeArea())
         .navigationTitle(titulo)
         .navigationBarTitleDisplayMode(.inline)
+        .overlay(alignment: .bottom) {
+            if let aviso {
+                Label(aviso, systemImage: "checkmark.circle.fill")
+                    .font(.nunito(14, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(Tema.verde, in: .capsule)
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .refreshable { await cargar() }
         .task { await cargar() }
     }
@@ -93,6 +118,14 @@ struct DetalleCotizacionView: View {
                         .foregroundStyle(Tema.textoSuave)
                 }
             }
+        }
+    }
+
+    private func mostrar(_ texto: String) {
+        withAnimation(.snappy) { aviso = texto }
+        Task {
+            try? await Task.sleep(for: .seconds(3.5))
+            withAnimation(.snappy) { if aviso == texto { aviso = nil } }
         }
     }
 

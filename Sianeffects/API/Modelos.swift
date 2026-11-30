@@ -62,13 +62,14 @@ struct CotizacionResumen: Codable, Identifiable, Hashable {
     let fecha: String?
     let total: Double?
     let estado: String
-    let estadoPedido: String?
+    var estadoPedido: String?
     let saldoPendiente: Double?
     let vence: String?
+    var fechaEntrega: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, cliente, fecha, total, estado, vence
-        case estadoPedido = "estado_pedido", saldoPendiente = "saldo_pendiente"
+        case estadoPedido = "estado_pedido", saldoPendiente = "saldo_pendiente", fechaEntrega = "fecha_entrega"
     }
 }
 

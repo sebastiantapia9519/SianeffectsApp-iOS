@@ -8,6 +8,8 @@ struct CotizadorView: View {
 
     /// Receta elegida con "Usar en cotizador" desde Inventario → Recetas.
     @Binding var recetaPendiente: RecetaResumen?
+    /// Folio elegido con "Editar" en el historial.
+    @Binding var folioParaEditar: CotizacionDetalle?
     /// Se llama con el folio recién guardado.
     let onGuardada: (Int) -> Void
 
@@ -48,6 +50,9 @@ struct CotizadorView: View {
     @State private var conIVA = false
     @State private var ivaPct: Double = 16
     @State private var cliente = ""
+    /// Folio que se está editando (al guardar se actualiza en lugar de crear uno nuevo).
+    @State private var editandoId: Int?
+    @State private var editandoClienteId: Int?
 
     // Diálogos
     @State private var editarPrecio = false
@@ -79,13 +84,20 @@ struct CotizadorView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 18) {
                     tarjetaArmado
-                    tarjetaCarrito
+                    tarjetaCarrito.id("carrito")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
+            }
+            .onChange(of: editandoId) { _, nuevo in
+                // Al cargar un folio para editar, mostrar el carrito
+                guard nuevo != nil else { return }
+                withAnimation(.snappy) { proxy.scrollTo("carrito", anchor: .top) }
+            }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Tema.fondo.ignoresSafeArea())
@@ -99,6 +111,11 @@ struct CotizadorView: View {
                 if catalogo == nil { await cargarCatalogo() }
                 await cargarReceta(receta)
                 recetaPendiente = nil
+            }
+            .task(id: folioParaEditar?.id) {
+                guard let folio = folioParaEditar else { return }
+                cargarFolio(folio)
+                folioParaEditar = nil
             }
             .alert("Precio de venta por pieza", isPresented: $editarPrecio) {
                 TextField("Precio", text: $textoPrecio).keyboardType(.decimalPad)
@@ -492,6 +509,22 @@ struct CotizadorView: View {
             .padding(16)
             .background(Tema.encabezadoCarrito)
 
+            if let editandoId {
+                HStack(spacing: 10) {
+                    Image(systemName: "pencil.circle.fill").font(.system(size: 20))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Editando folio #\(String(format: "%04d", editandoId))").font(.nunito(14, .heavy))
+                        Text("Al guardar se actualiza ese mismo folio.").font(.nunito(12))
+                    }
+                    Spacer()
+                    Button("Cancelar") { terminarEdicion() }
+                        .font(.nunito(13, .heavy))
+                }
+                .foregroundStyle(Color(hex: 0x1D4ED8))
+                .padding(12)
+                .background(Color(claro: 0xDBEAFE, oscuro: 0x1E3A5F))
+            }
+
             HStack {
                 Text("CONCEPTO").frame(maxWidth: .infinity, alignment: .leading)
                 Text("CANT.").frame(width: 50)
@@ -745,6 +778,8 @@ struct CotizadorView: View {
         defer { guardando = false; guardandoComo = nil }
         let nombre = cliente.trimmingCharacters(in: .whitespaces)
         let cuerpo = PeticionGuardar(
+            id: editandoId,
+            clienteId: editandoClienteId,
             cliente: nombre.isEmpty ? "Cliente General" : nombre,
             estado: estado,
             pagoInicial: pago,
@@ -755,18 +790,50 @@ struct CotizadorView: View {
         )
         do {
             let respuesta: IdRespuesta = try await APIClient.shared.post("cotizaciones", token: sesion.token, cuerpo: cuerpo)
-            carrito = []
-            cliente = ""
-            descuentoPct = 0
-            envio = 0
-            descripcionEnvio = nil
-            conIVA = false
+            terminarEdicion()
             onGuardada(respuesta.id)
         } catch is CancellationError {
         } catch {
             sesion.manejar(error)
             errorGuardar = error.localizedDescription
         }
+    }
+
+    /// Vacía el carrito y sale del modo edición.
+    private func terminarEdicion() {
+        carrito = []
+        cliente = ""
+        descuentoPct = 0
+        envio = 0
+        descripcionEnvio = nil
+        conIVA = false
+        editandoId = nil
+        editandoClienteId = nil
+        errorGuardar = nil
+    }
+
+    /// Igual que recargarCotizacion() de la web: pasa los productos y totales del folio al carrito.
+    private func cargarFolio(_ d: CotizacionDetalle) {
+        carrito = d.items.map { item in
+            ProductoCarrito(
+                concepto: item.concepto,
+                cantidad: item.cantidad ?? 1,
+                precioUnitario: item.precioUnitario ?? 0,
+                costoUnitario: item.costoUnitario ?? 0,
+                composicion: item.composicion,
+                esCortesia: item.esCortesia ? true : nil
+            )
+        }
+        cliente = d.cliente == "Cliente General" ? "" : (d.cliente ?? "")
+        descuentoPct = d.descuentoPorcentaje ?? 0
+        envio = d.envio ?? 0
+        descripcionEnvio = nil
+        let iva = d.taxPercent ?? 0
+        conIVA = iva > 0
+        if iva > 0 { ivaPct = iva }
+        editandoId = d.id
+        editandoClienteId = d.clienteId
+        errorGuardar = nil
     }
 
     private func cargarCatalogo() async {

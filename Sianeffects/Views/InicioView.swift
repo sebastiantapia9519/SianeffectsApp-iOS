@@ -8,11 +8,12 @@ struct InicioView: View {
     @State private var rutaHistorial: [Int] = []
     @State private var recargaHistorial = 0
     @State private var recetaParaCotizar: RecetaResumen?
+    @State private var folioParaEditar: CotizacionDetalle?
 
     var body: some View {
         TabView(selection: $pestana) {
             Tab("Cotizador", systemImage: "square.grid.3x3.fill", value: .cotizador) {
-                CotizadorView(recetaPendiente: $recetaParaCotizar) { folio in
+                CotizadorView(recetaPendiente: $recetaParaCotizar, folioParaEditar: $folioParaEditar) { folio in
                     // Igual que la web: al guardar se abre el ticket de ese folio
                     recargaHistorial += 1
                     rutaHistorial = [folio]
@@ -20,7 +21,10 @@ struct InicioView: View {
                 }
             }
             Tab("Historial", systemImage: "scroll.fill", value: .historial) {
-                HistorialView(ruta: $rutaHistorial, recarga: recargaHistorial)
+                HistorialView(ruta: $rutaHistorial, recarga: recargaHistorial) { folio in
+                    folioParaEditar = folio
+                    pestana = .cotizador
+                }
             }
             Tab("Inventario", systemImage: "shippingbox.fill", value: .inventario) {
                 InventarioView { receta in
