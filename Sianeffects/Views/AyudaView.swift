@@ -58,6 +58,8 @@ struct AyudaView: View {
                     ("Pedido y entrega", "Marca cada pedido como Pendiente, En proceso, Listo o Entregado, y guarda fecha, método de entrega y datos del cliente."),
                     ("Varios a la vez", "En el historial toca \"Seleccionar\", marca varios folios y cambia su estado de un jalón. Filtra por entregas de hoy, vencidas o sin fecha."),
                     ("Vigencia y anular", "Extiende una cotización hasta un mes más, o anula un folio (si llevas inventario, el material regresa al stock)."),
+                    ("Mi Resumen", "En Historial toca \"Mi Resumen\": cobrado, utilidad estimada, por cobrar, gráficas del mes y de 6 meses, productos más vendidos, mejores clientes y stock bajo. Cambia de mes con las flechas."),
+                    ("Calendario", "Al final de Mi Resumen, toca un día con puntos para ver sus folios y abrir cualquiera."),
                  ]),
         Capitulo(emoji: "🚚", titulo: "6. Envíos y logística",
                  intro: "Configura una vez tu punto de despacho y tarifas en Cuenta → Logística y envíos.",

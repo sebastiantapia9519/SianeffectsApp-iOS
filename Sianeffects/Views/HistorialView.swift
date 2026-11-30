@@ -125,8 +125,12 @@ struct HistorialView: View {
             .navigationBarTitleDisplayMode(.inline)
             .barraMarca()
             .navigationDestination(for: Int.self) { folio in
-                DetalleCotizacionView(id: folio, alEditar: alEditar) {
-                    Task { await cargar(desdeCero: true) }
+                if folio == Self.rutaResumen {
+                    MiResumenView { ruta.append($0) }
+                } else {
+                    DetalleCotizacionView(id: folio, alEditar: alEditar) {
+                        Task { await cargar(desdeCero: true) }
+                    }
                 }
             }
             .refreshable { await cargar(desdeCero: true) }
@@ -134,14 +138,29 @@ struct HistorialView: View {
         }
     }
 
+    /// La ruta del historial es de folios (Int); este valor abre Mi Resumen (como el botón Dashboard de la web)
+    static let rutaResumen = -1
+
     private var encabezado: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Bitácora de Ventas")
-                .font(.nunito(26, .heavy))
-                .foregroundStyle(Tema.texto)
-            Text("Consulta pedidos, pagos y cotizaciones pasadas.")
-                .font(.nunito(13))
-                .foregroundStyle(Tema.textoSuave)
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Bitácora de Ventas")
+                    .font(.nunito(26, .heavy))
+                    .foregroundStyle(Tema.texto)
+                Text("Consulta pedidos, pagos y cotizaciones pasadas.")
+                    .font(.nunito(13))
+                    .foregroundStyle(Tema.textoSuave)
+            }
+            Spacer(minLength: 0)
+            Button { ruta.append(Self.rutaResumen) } label: {
+                Label("Mi Resumen", systemImage: "chart.pie.fill")
+                    .font(.nunito(13, .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(Tema.azul, in: .capsule)
+                    .shadow(color: Tema.azul.opacity(0.3), radius: 6, y: 3)
+            }
+            .fixedSize()
         }
         .padding(.top, 8)
     }
