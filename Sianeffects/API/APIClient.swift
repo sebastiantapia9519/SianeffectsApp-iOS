@@ -72,7 +72,7 @@ struct APIClient {
 
         var peticion = URLRequest(url: componentes.url!)
         peticion.httpMethod = metodo
-        peticion.timeoutInterval = 20
+        peticion.timeoutInterval = 15
         peticion.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token {
             peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -86,6 +86,13 @@ struct APIClient {
         let respuesta: URLResponse
         do {
             (datos, respuesta) = try await URLSession.shared.data(for: peticion)
+        } catch let error as URLError where error.code == .cancelled {
+            // La pantalla se cerró o cambió antes de que llegara la respuesta: no es un error real
+            throw CancellationError()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .timedOut {
+            throw APIError(mensaje: "El servidor tardó demasiado en responder. Intenta de nuevo.", code: "SIN_CONEXION", status: 0)
         } catch {
             throw APIError(mensaje: "No hay conexión con el servidor. Revisa tu internet.", code: "SIN_CONEXION", status: 0)
         }
@@ -93,8 +100,12 @@ struct APIClient {
         let status = (respuesta as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let cuerpoError = try? JSONDecoder().decode(ErrorBody.self, from: datos)
+            // 404 sin JSON = el servidor todavía no tiene esta ruta (falta subir la versión nueva del backend)
+            let porDefecto = status == 404
+                ? "Esta sección todavía no está disponible en el servidor."
+                : "Ocurrió un error (\(status)). Intenta de nuevo."
             throw APIError(
-                mensaje: cuerpoError?.error ?? "Ocurrió un error (\(status)). Intenta de nuevo.",
+                mensaje: cuerpoError?.error ?? porDefecto,
                 code: cuerpoError?.code,
                 status: status,
                 recetas: cuerpoError?.recetas

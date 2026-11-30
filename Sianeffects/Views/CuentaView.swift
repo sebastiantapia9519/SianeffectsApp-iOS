@@ -3,6 +3,7 @@ import SwiftUI
 struct CuentaView: View {
     @Environment(Sesion.self) private var sesion
     @State private var confirmarSalir = false
+    @AppStorage(Apariencia.clave) private var apariencia: Apariencia = .sistema
 
     var body: some View {
         NavigationStack {
@@ -55,6 +56,33 @@ struct CuentaView: View {
                         }
                         .tarjeta()
                     }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Rotulo(texto: "Apariencia", icono: "paintbrush.fill")
+                        HStack(spacing: 8) {
+                            ForEach(Apariencia.allCases) { opcion in
+                                let activa = opcion == apariencia
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.2)) { apariencia = opcion }
+                                } label: {
+                                    VStack(spacing: 6) {
+                                        Image(systemName: opcion.icono).font(.system(size: 18))
+                                        Text(opcion.titulo).font(.nunito(13, .heavy))
+                                    }
+                                    .foregroundStyle(activa ? .white : Tema.textoSuave)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(activa ? Tema.rosa : Tema.caja, in: .rect(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(activa ? Tema.rosa : Tema.borde, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(activa ? .isSelected : [])
+                            }
+                        }
+                        Text(apariencia == .sistema ? "Sigue el modo claro u oscuro de tu iPhone." : "Se queda así aunque cambie tu iPhone.")
+                            .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                    }
+                    .tarjeta()
 
                     NavigationLink {
                         ConfiguracionView()

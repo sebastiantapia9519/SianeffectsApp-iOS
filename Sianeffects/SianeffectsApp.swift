@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SianeffectsApp: App {
     @State private var sesion = Sesion()
+    @AppStorage(Apariencia.clave) private var apariencia: Apariencia = .sistema
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +23,7 @@ struct SianeffectsApp: App {
             .environment(sesion)
             .fontDesign(.rounded)
             .tint(Tema.rosa)
+            .preferredColorScheme(apariencia.esquema)
             .animation(.default, value: sesion.estado)
             .task { await sesion.restaurar() }
         }

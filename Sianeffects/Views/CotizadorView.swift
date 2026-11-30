@@ -729,6 +729,7 @@ struct CotizadorView: View {
             envio = 0
             conIVA = false
             onGuardada(respuesta.id)
+        } catch is CancellationError {
         } catch {
             sesion.manejar(error)
             errorGuardar = error.localizedDescription
@@ -739,6 +740,7 @@ struct CotizadorView: View {
         do {
             catalogo = try await APIClient.shared.get("catalogo", token: sesion.token)
             errorCatalogo = nil
+        } catch is CancellationError {
         } catch {
             sesion.manejar(error)
             errorCatalogo = "No se pudo cargar tu catálogo: \(error.localizedDescription)"
@@ -755,6 +757,7 @@ struct CotizadorView: View {
             equipos = Set(detalle.equipos)
             nombreProducto = detalle.nombre
             precioManual = nil
+        } catch is CancellationError {
         } catch {
             sesion.manejar(error)
             errorCalculo = error.localizedDescription

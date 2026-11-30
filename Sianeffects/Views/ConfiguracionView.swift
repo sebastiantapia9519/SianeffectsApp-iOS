@@ -8,7 +8,7 @@ struct ConfiguracionView: View {
     @State private var config: ConfiguracionNegocio?
     @State private var original: ConfiguracionNegocio?
     @State private var factorActivo = false
-    @State private var cargando = false
+    @State private var cargando = true
     @State private var guardando = false
     @State private var error: String?
     @State private var aviso: String?
@@ -22,10 +22,12 @@ struct ConfiguracionView: View {
         ScrollView {
             if let binding = Binding($config) {
                 formulario(binding)
-            } else if let error {
-                mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar", texto: error).padding(14)
+            } else if cargando {
+                cargandoTarjeta().padding(14)
             } else {
-                ProgressView().padding(.top, 80)
+                mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar",
+                        texto: error ?? "Intenta de nuevo.") { Task { await cargar() } }
+                    .padding(14)
             }
         }
         .scrollDismissesKeyboard(.interactively)

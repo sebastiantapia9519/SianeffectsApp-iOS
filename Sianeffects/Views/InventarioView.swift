@@ -65,7 +65,7 @@ struct MaterialesLista: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 encabezado(
                     titulo: "Mis Materiales",
                     subtitulo: "Lo que compras para fabricar. El precio por unidad se calcula solo.",
@@ -74,9 +74,11 @@ struct MaterialesLista: View {
 
                 campoBusqueda($busqueda, placeholder: "Buscar material...")
 
-                if let error, materiales.isEmpty {
-                    mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar", texto: error)
-                } else if materiales.isEmpty && !cargando {
+                if materiales.isEmpty && cargando {
+                    cargandoTarjeta()
+                } else if let error, materiales.isEmpty {
+                    mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar", texto: error) { Task { await cargar() } }
+                } else if materiales.isEmpty {
                     mensaje(icono: "shippingbox", titulo: "Aún no tienes materiales",
                             texto: "Agrega lo que compras (tazas, vinil, tinta…) para poder cotizar.")
                 }
@@ -85,7 +87,6 @@ struct MaterialesLista: View {
                     TarjetaMaterial(material: m, mostrarStock: inventarioActivo)
                         .onTapGesture { editando = m }
                 }
-                if cargando { ProgressView().frame(maxWidth: .infinity).padding() }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
@@ -110,6 +111,7 @@ struct MaterialesLista: View {
     }
 
     private func cargar() async {
+        guard !cargando else { return }
         cargando = true
         defer { cargando = false }
         do {
@@ -211,6 +213,9 @@ struct MaterialForm: View {
                         Text("¿En qué unidad lo usas?").etiquetaCampo()
                         Picker("Unidad", selection: $unidad) {
                             ForEach(unidades, id: \.0) { Text($0.1).tag($0.0) }
+                            if !unidades.contains(where: { $0.0 == unidad }) {
+                                Text(unidad).tag(unidad)
+                            }
                         }
                         .pickerStyle(.menu)
                         .tint(Tema.texto)
@@ -347,7 +352,7 @@ struct EquiposLista: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 encabezado(
                     titulo: "Maquinaria y Procesos",
                     subtitulo: "Cuánto se desgasta cada equipo por uso. Se suma al costo de tus productos.",
@@ -356,9 +361,11 @@ struct EquiposLista: View {
                     if sesion.perfil?.plan.proActivo == false { avisoPlan = true } else { creando = true }
                 }
 
-                if let error, equipos.isEmpty {
-                    mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar", texto: error)
-                } else if equipos.isEmpty && !cargando {
+                if equipos.isEmpty && cargando {
+                    cargandoTarjeta()
+                } else if let error, equipos.isEmpty {
+                    mensaje(icono: "wifi.exclamationmark", titulo: "No se pudo cargar", texto: error) { Task { await cargar() } }
+                } else if equipos.isEmpty {
                     mensaje(icono: "gearshape.2", titulo: "Aún no tienes equipos",
                             texto: "Registra tu plancha, impresora o plotter para incluir su desgaste.")
                 }
@@ -380,7 +387,6 @@ struct EquiposLista: View {
                         .onTapGesture { editando = eq }
                     }
                 }
-                if cargando { ProgressView().frame(maxWidth: .infinity).padding() }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
@@ -397,6 +403,7 @@ struct EquiposLista: View {
     }
 
     private func cargar() async {
+        guard !cargando else { return }
         cargando = true
         defer { cargando = false }
         do {
@@ -573,11 +580,27 @@ func campoBusqueda(_ texto: Binding<String>, placeholder: String) -> some View {
 }
 
 @MainActor
-func mensaje(icono: String, titulo: String, texto: String) -> some View {
+func mensaje(icono: String, titulo: String, texto: String, reintentar: (() -> Void)? = nil) -> some View {
     VStack(spacing: 8) {
         Image(systemName: icono).font(.system(size: 34)).foregroundStyle(Tema.textoSuave.opacity(0.6))
         Text(titulo).font(.nunito(16, .bold)).foregroundStyle(Tema.texto)
         Text(texto).font(.nunito(13)).foregroundStyle(Tema.textoSuave).multilineTextAlignment(.center)
+        if let reintentar {
+            Button("Reintentar", systemImage: "arrow.clockwise", action: reintentar)
+                .font(.nunito(14, .heavy))
+                .foregroundStyle(Tema.rosa)
+                .padding(.top, 4)
+        }
+    }
+    .frame(maxWidth: .infinity)
+    .tarjeta(relleno: 26)
+}
+
+@MainActor
+func cargandoTarjeta() -> some View {
+    VStack(spacing: 10) {
+        ProgressView().controlSize(.large)
+        Text("Cargando…").font(.nunito(13, .semibold)).foregroundStyle(Tema.textoSuave)
     }
     .frame(maxWidth: .infinity)
     .tarjeta(relleno: 26)

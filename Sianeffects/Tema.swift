@@ -61,6 +61,40 @@ enum Tema {
     static let textoSuave = Color(claro: 0x64748B, oscuro: 0x94A3B8)
 }
 
+// MARK: - Apariencia (claro / oscuro), igual que el botón de luna de la web
+
+enum Apariencia: String, CaseIterable, Identifiable {
+    case sistema, claro, oscuro
+    var id: String { rawValue }
+
+    static let clave = "apariencia"
+
+    var titulo: String {
+        switch self {
+        case .sistema: "Automático"
+        case .claro: "Claro"
+        case .oscuro: "Oscuro"
+        }
+    }
+
+    var icono: String {
+        switch self {
+        case .sistema: "circle.lefthalf.filled"
+        case .claro: "sun.max.fill"
+        case .oscuro: "moon.fill"
+        }
+    }
+
+    /// nil = seguir lo que tenga el iPhone.
+    var esquema: ColorScheme? {
+        switch self {
+        case .sistema: nil
+        case .claro: .light
+        case .oscuro: .dark
+        }
+    }
+}
+
 // MARK: - Tipografía (Nunito en la web → SF Rounded, que se le parece mucho)
 
 extension Font {
