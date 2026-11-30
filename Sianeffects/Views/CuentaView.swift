@@ -103,6 +103,13 @@ struct CuentaView: View {
                     }
                     .buttonStyle(.plain)
 
+                    enlace("Logística y envíos", "Punto de despacho, tarifas por km y paquetería", icono: "truck.box.fill") {
+                        LogisticaView()
+                    }
+                    enlace("Ayuda", "Guía rápida del cotizador", icono: "questionmark.circle.fill") {
+                        AyudaView()
+                    }
+
                     Button {
                         confirmarSalir = true
                     } label: {
@@ -134,6 +141,27 @@ struct CuentaView: View {
                 Button("Cerrar sesión", role: .destructive) { Task { await sesion.cerrarSesion() } }
             }
         }
+    }
+
+    private func enlace<Destino: View>(_ titulo: String, _ sub: String, icono: String, @ViewBuilder destino: @escaping () -> Destino) -> some View {
+        NavigationLink {
+            destino()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icono)
+                    .foregroundStyle(Tema.rosa)
+                    .frame(width: 38, height: 38)
+                    .background(Tema.rosaSuave, in: .rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo).font(.nunito(16, .heavy)).foregroundStyle(Tema.texto)
+                    Text(sub).font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Tema.textoSuave)
+            }
+            .tarjeta()
+        }
+        .buttonStyle(.plain)
     }
 
     private func dato(_ etiqueta: String, _ valor: String) -> some View {

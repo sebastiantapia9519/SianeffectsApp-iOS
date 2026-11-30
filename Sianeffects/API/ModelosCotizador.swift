@@ -168,13 +168,35 @@ struct CotizacionDetalle: Decodable {
     let total: Double?
     let montoPagado: Double?
     let saldoPendiente: Double?
+    let descuentoPorcentaje: Double?
     let ticketUrl: String
+    let ticket: TicketInfo?
     let items: [Item]
 
     enum CodingKeys: String, CodingKey {
-        case id, cliente, fecha, vence, estado, subtotal, envio, impuestos, total, items
+        case id, cliente, fecha, vence, estado, subtotal, envio, impuestos, total, items, ticket
         case descuentoMonto = "descuento_monto", montoPagado = "monto_pagado"
         case saldoPendiente = "saldo_pendiente", ticketUrl = "ticket_url"
+        case descuentoPorcentaje = "descuento_porcentaje"
+    }
+}
+
+/// Lo que pinta la página /ticket/<id> de la web: datos del negocio y fechas ya formateadas.
+struct TicketInfo: Decodable {
+    let fecha: String
+    let vence: String
+    let impuestoNombre: String?
+    let negocio: String
+    let slogan: String
+    let website: String
+    let notas: String
+    let icono: String
+    let logoUrl: String
+    let blancoYNegro: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case fecha, vence, negocio, slogan, website, notas, icono
+        case impuestoNombre = "impuesto_nombre", logoUrl = "logo_url", blancoYNegro = "blanco_y_negro"
     }
 }
 

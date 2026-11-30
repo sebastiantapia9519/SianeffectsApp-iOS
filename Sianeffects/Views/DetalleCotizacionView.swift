@@ -1,17 +1,27 @@
 import SwiftUI
+import UIKit
 
-/// Detalle de un folio con el estilo del ticket y las tarjetas del historial.
+/// Ticket de un folio, igual que /ticket/<id> en la web, con botones para compartirlo como imagen.
 struct DetalleCotizacionView: View {
     @Environment(Sesion.self) private var sesion
     let id: Int
 
     @State private var detalle: CotizacionDetalle?
+    @State private var logo: UIImage?
+    @State private var imagen: UIImage?
     @State private var error: String?
 
     var body: some View {
         ScrollView {
             if let detalle {
-                contenido(detalle)
+                VStack(spacing: 20) {
+                    TicketVista(d: detalle, logo: logo)
+                        .compositingGroup()
+                        .shadow(color: .black.opacity(0.1), radius: 12, y: 10)
+                    botones(detalle)
+                }
+                .padding(.vertical, 20)
+                .frame(maxWidth: .infinity)
             } else if let error {
                 VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle").font(.system(size: 34)).foregroundStyle(Tema.textoSuave)
@@ -26,128 +36,87 @@ struct DetalleCotizacionView: View {
                 ProgressView().padding(.top, 80)
             }
         }
-        .background(Tema.fondoHistorial.ignoresSafeArea())
-        .navigationTitle("Folio #\(id)")
+        .background(Color(claro: 0xE0E0E0, oscuro: 0x0F172A).ignoresSafeArea())
+        .navigationTitle(titulo)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cargar() }
         .task { await cargar() }
     }
 
-    private func contenido(_ d: CotizacionDetalle) -> some View {
-        let anulada = d.estado == "cancelada"
-        return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("#\(d.id)").font(.nunito(22, .heavy)).strikethrough(anulada)
-                    Text(d.cliente ?? "Cliente General").font(.nunito(18, .heavy))
-                    Text(Formato.fecha(d.fecha)).font(.nunito(13)).foregroundStyle(Tema.textoSuave)
-                }
-                .foregroundStyle(Tema.texto)
+    private var titulo: String {
+        let tipo = detalle?.estado == "cotizacion" ? "Cotización" : "Ticket"
+        return "\(tipo) #\(String(format: "%04d", id))"
+    }
 
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Rotulo(texto: "Pago", icono: "creditcard.fill")
-                        ChipPago(estado: d.estado)
+    @ViewBuilder
+    private func botones(_ d: CotizacionDetalle) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 15) {
+                if let imagen, let png = imagen.pngData() {
+                    ShareLink(
+                        item: TicketImagen(png: png, nombre: "Ticket_\(String(format: "%04d", d.id)).png"),
+                        preview: SharePreview(titulo, image: Image(uiImage: imagen))
+                    ) {
+                        Label("Compartir", systemImage: "square.and.arrow.up")
+                            .font(.nunito(16, .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.vertical, 15).padding(.horizontal, 25)
+                            .background(
+                                LinearGradient(colors: [Tema.rosa, Tema.rosaBoton], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: .capsule
+                            )
+                            .shadow(color: .black.opacity(0.2), radius: 7, y: 5)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if d.estado == "cotizacion", let vence = d.vence {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Rotulo(texto: "Expira", icono: "clock.fill")
-                            Text(Formato.fecha(vence)).font(.nunito(13, .bold)).foregroundStyle(Color(hex: 0xDC3545))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                } else {
+                    ProgressView().frame(height: 50)
                 }
-                .padding(12)
-                .background(Tema.caja, in: .rect(cornerRadius: 12))
+
+                Button { imprimir() } label: {
+                    Image(systemName: "printer.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Color(hex: 0x333333), in: .circle)
+                        .shadow(color: .black.opacity(0.2), radius: 7, y: 5)
+                }
+                .accessibilityLabel("Imprimir")
+                .disabled(imagen == nil)
             }
-            .tarjeta()
-
-            VStack(spacing: 0) {
-                HStack {
-                    Text("CONCEPTO").frame(maxWidth: .infinity, alignment: .leading)
-                    Text("CANT.").frame(width: 50)
-                    Text("TOTAL").frame(width: 90, alignment: .trailing)
-                }
-                .font(.nunito(12, .heavy))
-                .foregroundStyle(.white)
-                .padding(14)
-                .background(Tema.encabezadoCarrito)
-
-                ForEach(Array(d.items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.concepto).font(.nunito(15, .bold))
-                            Text(Formato.dinero(item.precioUnitario) + " c/u")
-                                .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Text((item.cantidad ?? 0).formatted()).font(.nunito(15)).frame(width: 50)
-                        Text(item.esCortesia ? "Cortesía" : Formato.dinero(item.subtotal))
-                            .font(.nunito(15, .heavy)).frame(width: 90, alignment: .trailing)
-                    }
-                    .foregroundStyle(Tema.texto)
-                    .padding(14)
-                    Divider()
-                }
-
-                VStack(spacing: 10) {
-                    fila("Subtotal:", Formato.dinero(d.subtotal))
-                    if (d.descuentoMonto ?? 0) > 0 {
-                        fila("Descuento:", "-" + Formato.dinero(d.descuentoMonto), color: Tema.verde)
-                    }
-                    if (d.envio ?? 0) > 0 { fila("Envío:", Formato.dinero(d.envio)) }
-                    if (d.impuestos ?? 0) > 0 { fila("Impuestos:", "+" + Formato.dinero(d.impuestos)) }
-                    HStack {
-                        Text("Total:").font(.nunito(20, .heavy))
-                        Spacer()
-                        Text(Formato.dinero(d.total)).font(.nunito(30, .heavy))
-                            .foregroundStyle(Tema.azul).strikethrough(anulada)
-                    }
-                    .padding(.vertical, 6)
-                    if (d.montoPagado ?? 0) > 0 { fila("Pagado:", Formato.dinero(d.montoPagado), color: Tema.verde) }
-                    if (d.saldoPendiente ?? 0) > 0.05 && !anulada {
-                        HStack { Spacer(); ChipResta(monto: d.saldoPendiente ?? 0) }
-                    }
-                }
-                .foregroundStyle(Tema.texto)
-                .padding(16)
-                .background(Tema.caja)
-            }
-            .background(Tema.tarjeta)
-            .clipShape(.rect(cornerRadius: 10))
-            .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
 
             if let url = URL(string: d.ticketUrl) {
                 ShareLink(
                     item: url,
                     message: Text("Hola \(d.cliente ?? ""), aquí está tu \(d.estado == "cotizacion" ? "cotización" : "ticket") #\(d.id):")
                 ) {
-                    Label("Compartir ticket", systemImage: "square.and.arrow.up")
+                    Label("Enviar como link", systemImage: "link")
+                        .font(.nunito(14, .bold))
+                        .foregroundStyle(Tema.textoSuave)
                 }
-                .buttonStyle(BotonPildora(fondo: Tema.turquesa))
-
-                Link(destination: url) {
-                    Label("Ver / Imprimir Ticket", systemImage: "printer.fill")
-                }
-                .buttonStyle(BotonContorno())
             }
         }
-        .padding(14)
     }
 
-    private func fila(_ etiqueta: String, _ valor: String, color: Color? = nil) -> some View {
-        HStack {
-            Text(etiqueta).font(.nunito(14, color == nil ? .regular : .heavy)).foregroundStyle(color ?? Tema.textoSuave)
-            Spacer()
-            Text(valor).font(.nunito(16, .heavy)).foregroundStyle(color ?? Tema.texto)
-        }
+    private func imprimir() {
+        guard let imagen else { return }
+        let info = UIPrintInfo.printInfo()
+        info.outputType = .photo
+        info.jobName = titulo
+        let control = UIPrintInteractionController.shared
+        control.printInfo = info
+        control.printingItem = imagen
+        control.present(animated: true)
     }
 
     private func cargar() async {
         do {
-            detalle = try await APIClient.shared.get("cotizaciones/\(id)", token: sesion.token)
+            let d: CotizacionDetalle = try await APIClient.shared.get("cotizaciones/\(id)", token: sesion.token)
+            if let texto = d.ticket?.logoUrl, !texto.isEmpty, let url = URL(string: texto),
+               let (datos, _) = try? await URLSession.shared.data(from: url) {
+                logo = UIImage(data: datos)
+            }
+            detalle = d
             error = nil
+            imagen = TicketVista(d: d, logo: logo).renderizar()
         } catch is CancellationError {
         } catch {
             sesion.manejar(error)

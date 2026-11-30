@@ -43,6 +43,8 @@ struct CotizadorView: View {
     @State private var carrito: [ProductoCarrito] = []
     @State private var descuentoPct: Double = 0
     @State private var envio: Double = 0
+    @State private var descripcionEnvio: String?
+    @State private var calcularEnvio = false
     @State private var conIVA = false
     @State private var ivaPct: Double = 16
     @State private var cliente = ""
@@ -577,23 +579,44 @@ struct CotizadorView: View {
             filaTotal("Subtotal:", Formato.dinero(totales.subtotal))
             filaTotal("Descuento:", "-" + Formato.dinero(totales.descuento), color: Tema.verde, negritaEtiqueta: true)
 
-            HStack {
-                Label("Envío", systemImage: "truck.box.fill")
-                    .font(.nunito(14, .bold))
-                    .foregroundStyle(Tema.texto)
-                Spacer()
-                HStack(spacing: 4) {
-                    Text("$").foregroundStyle(Tema.textoSuave)
-                    TextField("0", value: $envio, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .font(.nunito(15, .bold))
-                        .frame(width: 70)
+            // Igual que la web: botón "Cotizar" que abre el cálculo de envío (local con mapa, nacional o manual)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label("Envío", systemImage: "truck.box.fill")
+                        .font(.nunito(14, .bold))
+                        .foregroundStyle(Tema.textoSuave)
+                    Spacer()
+                    Button { calcularEnvio = true } label: {
+                        Text(envio > 0 ? "Cambiar" : "Cotizar")
+                            .font(.nunito(13, .heavy))
+                            .foregroundStyle(Tema.azul)
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .overlay(Capsule().stroke(Tema.azul, lineWidth: 1.2))
+                    }
+                    .accessibilityIdentifier("botonCotizarEnvio")
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .overlay(Capsule().stroke(Tema.azul, lineWidth: 1.2))
+                if envio > 0 {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        HStack {
+                            Text(descripcionEnvio ?? "Envío").font(.nunito(13)).foregroundStyle(Tema.textoSuave)
+                            Spacer()
+                            Text(Formato.dinero(envio)).font(.nunito(15, .heavy)).foregroundStyle(Tema.texto)
+                        }
+                        Button("[Quitar]") { envio = 0; descripcionEnvio = nil }
+                            .font(.nunito(11, .semibold)).foregroundStyle(Color(hex: 0xDC3545))
+                    }
+                    .padding(8)
+                    .background(Tema.caja, in: .rect(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Tema.borde, lineWidth: 1))
+                }
             }
             .tarjeta(relleno: 14)
+            .sheet(isPresented: $calcularEnvio) {
+                CotizarEnvioSheet { elegido in
+                    envio = elegido.costo
+                    descripcionEnvio = elegido.descripcion
+                }
+            }
 
             filaTotal("Impuestos:", "+" + Formato.dinero(totales.impuestos))
 
@@ -736,6 +759,7 @@ struct CotizadorView: View {
             cliente = ""
             descuentoPct = 0
             envio = 0
+            descripcionEnvio = nil
             conIVA = false
             onGuardada(respuesta.id)
         } catch is CancellationError {

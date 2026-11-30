@@ -49,6 +49,45 @@ final class Sesion {
         estado = .conSesion
     }
 
+    // MARK: Registro (POST /auth/registro → código al correo → POST /auth/verificar)
+
+    struct DatosRegistro: Encodable {
+        var username = ""
+        var email = ""
+        var password = ""
+        var companyName = ""
+        var telefono = ""
+        var codigoEmbajadora = ""
+        var aceptaTerminos = false
+
+        enum CodingKeys: String, CodingKey {
+            case username, email, password, telefono
+            case companyName = "company_name", codigoEmbajadora = "codigo_embajadora", aceptaTerminos = "acepta_terminos"
+        }
+    }
+
+    func registrar(_ datos: DatosRegistro) async throws {
+        let _: OkRespuesta = try await api.post("auth/registro", token: nil, cuerpo: datos)
+    }
+
+    /// Si el código es correcto la cuenta queda activa y entra directo.
+    func verificar(email: String, codigo: String) async throws {
+        struct Cuerpo: Encodable { let email: String; let codigo: String; let dispositivo: String }
+        let respuesta: LoginRespuesta = try await api.post(
+            "auth/verificar", token: nil,
+            cuerpo: Cuerpo(email: email, codigo: codigo, dispositivo: UIDevice.current.name)
+        )
+        Keychain.guardarToken(respuesta.token)
+        token = respuesta.token
+        perfil = try? await api.get("me", token: respuesta.token)
+        estado = .conSesion
+    }
+
+    func reenviarCodigo(email: String) async throws {
+        struct Cuerpo: Encodable { let email: String }
+        let _: OkRespuesta = try await api.post("auth/reenviar-codigo", token: nil, cuerpo: Cuerpo(email: email))
+    }
+
     func refrescarPerfil() async {
         guard let token else { return }
         if let nuevo: Perfil = try? await api.get("me", token: token) {

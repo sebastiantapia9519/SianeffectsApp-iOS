@@ -9,6 +9,8 @@ struct LoginView: View {
     @State private var verPassword = false
     @State private var enviando = false
     @State private var error: String?
+    @State private var registro = false
+    @State private var porVerificar: String?
     @FocusState private var campo: Campo?
 
     private enum Campo { case email, password }
@@ -112,7 +114,7 @@ struct LoginView: View {
                 }
                 .padding(.vertical, 22)
 
-                Link(destination: APIClient.shared.web("registro")) {
+                Button { registro = true } label: {
                     Text("Crear cuenta gratis")
                         .font(.nunito(16, .heavy))
                         .foregroundStyle(Tema.tinta)
@@ -120,6 +122,7 @@ struct LoginView: View {
                         .frame(maxWidth: .infinity)
                         .overlay(Capsule().stroke(Tema.linea, lineWidth: 2))
                 }
+                .accessibilityIdentifier("botonCrearCuenta")
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 32)
@@ -131,6 +134,10 @@ struct LoginView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Tema.crema.ignoresSafeArea())
+        .sheet(isPresented: $registro) { RegistroView() }
+        .sheet(item: Binding(get: { porVerificar.map(CorreoPendiente.init) }, set: { porVerificar = $0?.id })) { pendiente in
+            NavigationStack { VerificarCorreoView(email: pendiente.id, reenviarAlAbrir: true) }
+        }
         #if DEBUG
         .onAppear {
             // Solo desarrollo: rellena el login con SIAN_DEV_EMAIL / SIAN_DEV_PASSWORD
@@ -148,13 +155,18 @@ struct LoginView: View {
         defer { enviando = false }
         do {
             try await sesion.iniciarSesion(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        } catch let error as APIError where error.code == "EMAIL_NO_VERIFICADO" {
+            // Se registró pero no puso el código: lo llevamos directo a verificar
+            porVerificar = email.trimmingCharacters(in: .whitespaces).lowercased()
         } catch {
             self.error = error.localizedDescription
         }
     }
 }
 
-private extension View {
+struct CorreoPendiente: Identifiable { let id: String }
+
+extension View {
     func campoAuth(activo: Bool) -> some View {
         font(.nunito(17, .semibold))
             .foregroundStyle(Tema.tinta)
