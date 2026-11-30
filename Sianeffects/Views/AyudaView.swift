@@ -27,7 +27,11 @@ struct AyudaView: View {
                     ("Materiales", "Precio del paquete y lo que trae. Ej. vinil de $800 que trae 10 m → la app calcula $80 por metro."),
                     ("Equipos", "Plancha, impresora, horno… con su costo por uso (desgaste, luz)."),
                     ("Recetas", "Guarda la combinación de materiales y equipos de un producto para cotizarlo en un toque con \"Usar en cotizador\"."),
-                 ]),
+                    ("Compras (+)", "Con el control de inventario activo, toca + en un material para sumar lo que compraste, por paquete o por unidades. Si pagaste otro precio, escríbelo y se actualiza."),
+                    ("Merma (−)", "Toca − para descontar lo que se dañó o se perdió."),
+                    ("Movimientos", "El botón del reloj muestra cada entrada y salida de stock. Filtra por Stock bajo o Agotados para saber qué resurtir."),
+                 ],
+                 tip: "El control de inventario se activa en Cuenta → Configuración del negocio."),
         Capitulo(emoji: "🧮", titulo: "3. El cotizador",
                  intro: "Tienes dos formas de vender en la primera pestaña.",
                  puntos: [

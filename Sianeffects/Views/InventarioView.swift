@@ -80,11 +80,44 @@ struct MaterialesLista: View {
     @State private var editando: MaterialDetalle?
     @State private var creando = false
     @State private var avisoPlan = false
+    @State private var comprando: MaterialDetalle?
+    @State private var mermando: MaterialDetalle?
+    @State private var verHistorial = false
+    @State private var filtroStock: FiltroStock = .todos
+    @State private var aviso: String?
+
+    enum FiltroStock: String, CaseIterable, Identifiable {
+        case todos = "Todos", bajo = "Stock bajo", agotado = "Agotados"
+        var id: String { rawValue }
+        var icono: String? {
+            switch self {
+            case .todos: nil
+            case .bajo: "exclamationmark.triangle.fill"
+            case .agotado: "xmark.circle.fill"
+            }
+        }
+        var color: Color {
+            switch self {
+            case .todos: Tema.rosa
+            case .bajo: Color(hex: 0xD97706)
+            case .agotado: Color(hex: 0xDC3545)
+            }
+        }
+    }
 
     private var filtrados: [MaterialDetalle] {
         let q = busqueda.trimmingCharacters(in: .whitespaces).lowercased()
-        return q.isEmpty ? materiales : materiales.filter { $0.nombre.lowercased().contains(q) }
+        return materiales.filter { m in
+            let pasaStock = switch filtroStock {
+            case .todos: true
+            case .bajo: m.stockActual > 0 && m.stockActual <= m.stockMinimo
+            case .agotado: m.stockActual <= 0
+            }
+            return pasaStock && (q.isEmpty || m.nombre.lowercased().contains(q))
+        }
     }
+
+    private var bloqueado: Bool { sesion.perfil?.plan.proActivo == false }
 
     var body: some View {
         ScrollView {
@@ -97,6 +130,10 @@ struct MaterialesLista: View {
 
                 campoBusqueda($busqueda, placeholder: "Buscar material...")
 
+                if inventarioActivo && !materiales.isEmpty {
+                    controlesStock
+                }
+
                 if materiales.isEmpty && cargando {
                     cargandoTarjeta()
                 } else if let error, materiales.isEmpty {
@@ -106,13 +143,37 @@ struct MaterialesLista: View {
                             texto: "Agrega lo que compras (tazas, vinil, tinta…) para poder cotizar.")
                 }
 
+                if !materiales.isEmpty && filtrados.isEmpty && filtroStock != .todos {
+                    mensaje(icono: "checkmark.seal", titulo: "Nada por aquí",
+                            texto: filtroStock == .agotado ? "No tienes materiales agotados." : "Ningún material tiene stock bajo.")
+                }
+
                 ForEach(filtrados) { m in
-                    TarjetaMaterial(material: m, mostrarStock: inventarioActivo)
-                        .onTapGesture { editando = m }
+                    TarjetaMaterial(
+                        material: m, mostrarStock: inventarioActivo,
+                        alMerma: { if bloqueado { avisoPlan = true } else { mermando = m } },
+                        alCompra: { if bloqueado { avisoPlan = true } else { comprando = m } }
+                    )
+                    .onTapGesture { editando = m }
                 }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
+        }
+        .overlay(alignment: .bottom) {
+            if let aviso {
+                Label(aviso, systemImage: "checkmark.circle.fill")
+                    .font(.nunito(14, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Tema.verde, in: .rect(cornerRadius: 14))
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 90)
+                    .onTapGesture { withAnimation { self.aviso = nil } }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .refreshable { await cargar() }
         .task { await cargar() }
@@ -122,10 +183,68 @@ struct MaterialesLista: View {
         .sheet(item: $editando) { m in
             MaterialForm(material: m, mostrarStock: inventarioActivo) { await cargar() }
         }
+        .sheet(item: $comprando) { m in
+            CompraSheet(material: m) { nuevo in
+                let suma = nuevo.stockActual - m.stockActual
+                actualizar(nuevo, aviso: "+\(cantidadTexto(suma)) \(nuevo.unidadCorta) de \(nuevo.nombre). Ahora tienes \(cantidadTexto(nuevo.stockActual)).")
+            }
+        }
+        .sheet(item: $mermando) { m in
+            MermaSheet(material: m) { nuevo in
+                let resta = m.stockActual - nuevo.stockActual
+                actualizar(nuevo, aviso: "Merma de \(cantidadTexto(resta)) \(nuevo.unidadCorta) en \(nuevo.nombre). Quedan \(cantidadTexto(nuevo.stockActual)).")
+            }
+        }
+        .sheet(isPresented: $verHistorial) { MovimientosView() }
         .alert("Tu plan venció", isPresented: $avisoPlan) {
             Button("Entendido", role: .cancel) {}
         } message: {
             Text("Puedes ver tus materiales, pero para agregar o cambiarlos necesitas tu plan activo.")
+        }
+    }
+
+    private var controlesStock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach(FiltroStock.allCases) { f in
+                    let activo = f == filtroStock
+                    Button {
+                        withAnimation(.snappy) { filtroStock = f }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if let icono = f.icono { Image(systemName: icono).font(.system(size: 10)) }
+                            Text(f.rawValue).lineLimit(1)
+                        }
+                        .font(.nunito(13, .heavy))
+                        .foregroundStyle(activo ? .white : f.color)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(activo ? f.color : Tema.tarjeta, in: .capsule)
+                        .overlay(Capsule().stroke(f.color.opacity(activo ? 1 : 0.6), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(activo ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+                Button { verHistorial = true } label: {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Tema.textoSuave)
+                        .frame(width: 36, height: 36)
+                        .background(Tema.tarjeta, in: .circle)
+                        .overlay(Circle().stroke(Tema.borde, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Historial de movimientos")
+            }
+        }
+    }
+
+    private func actualizar(_ nuevo: MaterialDetalle, aviso texto: String) {
+        if let i = materiales.firstIndex(where: { $0.id == nuevo.id }) { materiales[i] = nuevo }
+        withAnimation { aviso = texto }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation { if aviso == texto { aviso = nil } }
         }
     }
 
@@ -155,8 +274,43 @@ struct MaterialesLista: View {
 struct TarjetaMaterial: View {
     let material: MaterialDetalle
     let mostrarStock: Bool
+    var alMerma: (() -> Void)? = nil
+    var alCompra: (() -> Void)? = nil
 
     var body: some View {
+        VStack(spacing: 12) {
+            fila
+            if mostrarStock, let alMerma, let alCompra {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("EN STOCK").font(.nunito(10, .heavy)).tracking(0.5).foregroundStyle(Tema.textoSuave)
+                        stock
+                    }
+                    Spacer()
+                    botonStock("minus", color: Color(hex: 0xDC3545), etiqueta: "Registrar merma", accion: alMerma)
+                    botonStock("plus", color: Tema.verde, etiqueta: "Registrar compra", accion: alCompra)
+                }
+                .padding(.top, 10)
+                .overlay(alignment: .top) { Rectangle().fill(Tema.borde).frame(height: 1) }
+            }
+        }
+        .tarjeta(relleno: 14)
+        .contentShape(.rect)
+    }
+
+    private func botonStock(_ icono: String, color: Color, etiqueta: String, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: icono)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(color)
+                .frame(width: 40, height: 40)
+                .background(color.opacity(0.12), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(etiqueta)
+    }
+
+    private var fila: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "shippingbox.fill")
                 .font(.system(size: 18))
@@ -167,7 +321,7 @@ struct TarjetaMaterial: View {
                 Text(material.nombre).font(.nunito(16, .heavy)).foregroundStyle(Tema.texto)
                 Text("Paquete: \(Formato.dinero(material.precioCompra)) / \(material.cantidadPaquete.formatted()) \(material.unidadCorta)")
                     .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
-                if mostrarStock {
+                if mostrarStock && alCompra == nil {
                     stock
                 }
             }
@@ -179,8 +333,6 @@ struct TarjetaMaterial: View {
             }
             Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Tema.textoSuave.opacity(0.6))
         }
-        .tarjeta(relleno: 14)
-        .contentShape(.rect)
     }
 
     @ViewBuilder private var stock: some View {
@@ -192,7 +344,7 @@ struct TarjetaMaterial: View {
             Label("Stock bajo: \(s.formatted(.number.precision(.fractionLength(0...2)))) \(material.unidadCorta)", systemImage: "exclamationmark.triangle.fill")
                 .font(.nunito(11, .heavy)).foregroundStyle(Color(hex: 0xD97706))
         } else {
-            Text("Stock: \(s.formatted(.number.precision(.fractionLength(0...2)))) \(material.unidadCorta)")
+            Text("\(alCompra == nil ? "Stock: " : "")\(s.formatted(.number.precision(.fractionLength(0...2)))) \(material.unidadCorta)")
                 .font(.nunito(11, .bold)).foregroundStyle(Tema.verde)
         }
     }
@@ -215,6 +367,7 @@ struct MaterialForm: View {
     @State private var error: String?
     @State private var recetasQueLoUsan: [String] = []
     @State private var confirmarBorrar = false
+    @State private var verMovimientos = false
 
     private let unidades: [(String, String)] = [
         ("pieza", "Pieza"), ("g", "Gramos"), ("kg", "Kilos"), ("ml", "Mililitros"), ("l", "Litros"), ("cm", "Centímetros"), ("m", "Metros"),
@@ -261,8 +414,16 @@ struct MaterialForm: View {
                     if mostrarStock {
                         VStack(alignment: .leading, spacing: 6) {
                             CampoNumero(titulo: "Avisarme cuando queden (\(unidadCorta))", valor: $stockMinimo)
-                            Text("Las compras y mermas del stock se registran desde la web.")
+                            Text("Las compras y mermas se registran con los botones + y − de cada material.")
                                 .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                            if material != nil {
+                                Button { verMovimientos = true } label: {
+                                    Label("Ver movimientos de este material", systemImage: "clock.arrow.circlepath")
+                                        .font(.nunito(14, .bold))
+                                }
+                                .tint(Tema.azul)
+                                .padding(.top, 4)
+                            }
                         }
                         .caja()
                     }
@@ -304,6 +465,7 @@ struct MaterialForm: View {
                 Button("Eliminar", role: .destructive) { Task { await eliminar() } }
             }
             .onAppear(perform: cargarValores)
+            .sheet(isPresented: $verMovimientos) { MovimientosView(material: material) }
         }
     }
 

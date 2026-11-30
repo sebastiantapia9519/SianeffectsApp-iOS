@@ -16,8 +16,10 @@ extension Color {
     }
 
     /// Color que cambia solo entre modo claro y oscuro.
-    init(claro: UInt32, oscuro: UInt32) {
-        self.init(UIColor { rasgos in
+    /// El cierre es @Sendable: SwiftUI lo resuelve fuera del hilo principal durante animaciones
+    /// y, con aislamiento MainActor por defecto, Swift 6 cerraba la app.
+    nonisolated init(claro: UInt32, oscuro: UInt32) {
+        self.init(UIColor { @Sendable rasgos in
             let hex = rasgos.userInterfaceStyle == .dark ? oscuro : claro
             return UIColor(
                 red: CGFloat((hex >> 16) & 0xFF) / 255,
