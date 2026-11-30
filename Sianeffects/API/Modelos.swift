@@ -94,6 +94,11 @@ enum Formato {
         (valor ?? 0).formatted(.currency(code: "MXN").locale(Locale(identifier: "es_MX")))
     }
 
+    /// 1, 2.5, 0.25 (sin ceros de más).
+    static func cantidad(_ valor: Double) -> String {
+        valor.formatted(.number.precision(.fractionLength(0...2)))
+    }
+
     /// El servidor manda fechas ISO, con o sin zona horaria (las sin zona son UTC).
     static func fecha(_ texto: String?) -> String {
         guard let texto, let fecha = parsear(texto) else { return "" }

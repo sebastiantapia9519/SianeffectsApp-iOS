@@ -6,6 +6,8 @@ import SwiftUI
 struct CotizadorView: View {
     @Environment(Sesion.self) private var sesion
 
+    /// Receta elegida con "Usar en cotizador" desde Inventario → Recetas.
+    @Binding var recetaPendiente: RecetaResumen?
     /// Se llama con el folio recién guardado.
     let onGuardada: (Int) -> Void
 
@@ -89,6 +91,13 @@ struct CotizadorView: View {
             .barraMarca()
             .task(id: sesion.versionCatalogo) { await cargarCatalogo() }
             .task(id: peticion) { await recalcular() }
+            .task(id: recetaPendiente?.id) {
+                guard let receta = recetaPendiente else { return }
+                modo = .receta
+                if catalogo == nil { await cargarCatalogo() }
+                await cargarReceta(receta)
+                recetaPendiente = nil
+            }
             .alert("Precio de venta por pieza", isPresented: $editarPrecio) {
                 TextField("Precio", text: $textoPrecio).keyboardType(.decimalPad)
                 Button("Usar sugerido") { precioManual = nil }

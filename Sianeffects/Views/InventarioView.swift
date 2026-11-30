@@ -1,34 +1,46 @@
 import SwiftUI
 
-/// Inventario como en el menú de la web: Materiales y Equipos.
+/// Inventario como en el menú de la web: Materiales, Equipos y Recetas.
 struct InventarioView: View {
     enum Seccion: String, CaseIterable, Identifiable {
-        case materiales = "Materiales", equipos = "Equipos"
+        case materiales = "Materiales", equipos = "Equipos", recetas = "Recetas"
         var id: String { rawValue }
+
+        var icono: String {
+            switch self {
+            case .materiales: "shippingbox.fill"
+            case .equipos: "gearshape.2.fill"
+            case .recetas: "book.closed.fill"
+            }
+        }
     }
+
+    /// "Usar en cotizador" desde una receta.
+    var usarReceta: (RecetaResumen) -> Void = { _ in }
 
     @State private var seccion: Seccion = .materiales
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(Seccion.allCases) { s in
                         let activa = s == seccion
                         Button {
                             seccion = s
                         } label: {
-                            Label(s.rawValue, systemImage: s == .materiales ? "shippingbox.fill" : "gearshape.2.fill")
-                                .font(.nunito(15, .heavy))
+                            Label(s.rawValue, systemImage: s.icono)
+                                .font(.nunito(14, .heavy))
+                                .labelStyle(EtiquetaCompacta())
                                 .foregroundStyle(activa ? .white : Tema.textoSuave)
-                                .padding(.horizontal, 16)
+                                .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                                 .background(activa ? Tema.rosa : Tema.tarjeta, in: .capsule)
                                 .overlay(Capsule().stroke(activa ? Tema.rosa : Tema.borde, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(activa ? .isSelected : [])
                     }
-                    Spacer()
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -36,10 +48,21 @@ struct InventarioView: View {
                 switch seccion {
                 case .materiales: MaterialesLista()
                 case .equipos: EquiposLista()
+                case .recetas: RecetasLista(usarReceta: usarReceta)
                 }
             }
             .background(Tema.fondoHistorial.ignoresSafeArea())
             .barraMarca()
+        }
+    }
+}
+
+/// Ícono y texto más juntos para que quepan las tres pestañas.
+struct EtiquetaCompacta: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 12))
+            configuration.title.lineLimit(1).minimumScaleFactor(0.85)
         }
     }
 }

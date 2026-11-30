@@ -268,3 +268,39 @@ struct PeticionConfiguracion: Encodable {
         case horasSemanales = "horas_semanales", inventarioActivo = "inventario_activo", ticketBw = "ticket_bw"
     }
 }
+
+// MARK: - Recetas (GET/POST/PUT/DELETE /recetas)
+
+struct RecetaCompleta: Decodable, Identifiable, Hashable {
+    struct MaterialReceta: Decodable, Hashable {
+        let id: Int
+        let nombre: String
+        let unidad: String
+        let cantidad: Double
+        let precioUnitario: Double
+        let costo: Double
+
+        enum CodingKeys: String, CodingKey {
+            case id, nombre, unidad, cantidad, costo, precioUnitario = "precio_unitario"
+        }
+
+        var unidadCorta: String { unidad == "pieza" ? "pza" : unidad }
+    }
+
+    let id: Int
+    let nombre: String
+    let materiales: [MaterialReceta]
+    let equipos: [Equipo]
+    let costoMateriales: Double
+    let costoEquipos: Double
+    let costoBase: Double
+
+    enum CodingKeys: String, CodingKey {
+        case id, nombre, materiales, equipos
+        case costoMateriales = "costo_materiales", costoEquipos = "costo_equipos", costoBase = "costo_base"
+    }
+
+    var resumen: RecetaResumen { RecetaResumen(id: id, nombre: nombre) }
+}
+
+struct ListaRecetas: Decodable { let recetas: [RecetaCompleta] }
