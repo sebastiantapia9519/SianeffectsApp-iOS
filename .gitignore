@@ -1,0 +1,6 @@
+# Archivos que genera Xcode por usuario / compilación
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
+.DS_Store

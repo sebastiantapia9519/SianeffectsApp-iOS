@@ -1,0 +1,87 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Estado de la sesión: ¿hay usuario? Toda la app lo lee desde el environment.
+@Observable
+final class Sesion {
+    enum Estado {
+        case cargando      // revisando si hay un token guardado
+        case sinSesion
+        case conSesion
+    }
+
+    private(set) var estado: Estado = .cargando
+    private(set) var perfil: Perfil?
+    private(set) var token: String?
+    /// Sube cuando cambian materiales, equipos o configuración, para que el cotizador recargue.
+    var versionCatalogo = 0
+
+    private let api = APIClient.shared
+
+    /// Al abrir la app: si hay token guardado, comprobamos que siga sirviendo.
+    func restaurar() async {
+        guard let guardado = Keychain.leerToken() else {
+            estado = .sinSesion
+            return
+        }
+        token = guardado
+        do {
+            perfil = try await api.get("me", token: guardado)
+            estado = .conSesion
+        } catch let error as APIError where error.requiereLogin {
+            cerrarLocal()
+        } catch {
+            // Sin internet: dejamos entrar con el token; las pantallas mostrarán el error
+            estado = .conSesion
+        }
+    }
+
+    func iniciarSesion(email: String, password: String) async throws {
+        struct Cuerpo: Encodable { let email: String; let password: String; let dispositivo: String }
+        let respuesta: LoginRespuesta = try await api.post(
+            "auth/login", token: nil,
+            cuerpo: Cuerpo(email: email, password: password, dispositivo: UIDevice.current.name)
+        )
+        Keychain.guardarToken(respuesta.token)
+        token = respuesta.token
+        perfil = try? await api.get("me", token: respuesta.token)
+        estado = .conSesion
+    }
+
+    func refrescarPerfil() async {
+        guard let token else { return }
+        if let nuevo: Perfil = try? await api.get("me", token: token) {
+            perfil = nuevo
+        }
+    }
+
+    func cerrarSesion() async {
+        if let token {
+            let _: OkRespuesta? = try? await api.post("auth/logout", token: token, cuerpo: Vacio())
+        }
+        cerrarLocal()
+    }
+
+    func eliminarCuenta(password: String) async throws {
+        struct Cuerpo: Encodable { let password: String; let confirmacion: String }
+        let _: OkRespuesta = try await api.delete(
+            "cuenta", token: token, cuerpo: Cuerpo(password: password, confirmacion: "ELIMINAR")
+        )
+        cerrarLocal()
+    }
+
+    /// Para cuando una pantalla recibe 401: el token caducó o se cerró en otro lado.
+    func manejar(_ error: Error) {
+        if let error = error as? APIError, error.requiereLogin {
+            cerrarLocal()
+        }
+    }
+
+    private func cerrarLocal() {
+        Keychain.borrarToken()
+        token = nil
+        perfil = nil
+        estado = .sinSesion
+    }
+}

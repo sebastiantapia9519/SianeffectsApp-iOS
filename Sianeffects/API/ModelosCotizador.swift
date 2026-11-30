@@ -1,0 +1,270 @@
+import Foundation
+
+// MARK: - Catálogo (GET /catalogo, GET /recetas/<id>)
+
+struct Material: Codable, Identifiable, Hashable {
+    let id: Int
+    let nombre: String
+    let precioUnitario: Double
+    let unidad: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, nombre, unidad, precioUnitario = "precio_unitario"
+    }
+
+    var unidadCorta: String { unidad == "pieza" ? "pza" : unidad }
+}
+
+struct Equipo: Codable, Identifiable, Hashable {
+    let id: Int
+    let nombre: String
+    let costoPorUso: Double
+
+    enum CodingKeys: String, CodingKey {
+        case id, nombre, costoPorUso = "costo_por_uso"
+    }
+}
+
+struct RecetaResumen: Codable, Identifiable, Hashable {
+    let id: Int
+    let nombre: String
+}
+
+struct Catalogo: Codable {
+    let materiales: [Material]
+    let equipos: [Equipo]
+    let recetas: [RecetaResumen]
+}
+
+struct RecetaDetalle: Codable {
+    struct Renglon: Codable { let id: Int; let cantidad: Double }
+    let id: Int
+    let nombre: String
+    let materiales: [Renglon]
+    let equipos: [Int]
+}
+
+// MARK: - Cálculo (POST /cotizaciones/calcular)
+
+/// Un renglón de la "receta" guardada con cada producto (la web usa el mismo formato).
+struct Componente: Codable, Hashable {
+    var tipo: String
+    var nombre: String?
+    var id: String?
+    var cantidad: Double?
+    var costo: Double?
+    var valor: Double?
+}
+
+struct Calculo: Codable, Equatable {
+    let costoUnitario: Double
+    let precioSugerido: Double
+    let precioUnitario: Double
+    let precioManualAplicado: Bool
+    let costoManoObra: Double?
+    let composicion: [Componente]
+
+    enum CodingKeys: String, CodingKey {
+        case composicion, costoManoObra = "costo_mano_obra"
+        case costoUnitario = "costo_unitario", precioSugerido = "precio_sugerido"
+        case precioUnitario = "precio_unitario", precioManualAplicado = "precio_manual_aplicado"
+    }
+}
+
+struct PeticionCalculo: Encodable, Equatable {
+    struct Renglon: Encodable, Equatable { let id: Int; let cantidad: Double }
+    let materiales: [Renglon]
+    let equipos: [Int]
+    let manoObra: Double
+    let precioManual: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case materiales, equipos, manoObra = "mano_obra", precioManual = "precio_manual"
+    }
+}
+
+// MARK: - Carrito y guardado (POST /cotizaciones)
+
+struct ProductoCarrito: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var concepto: String
+    var cantidad: Double
+    var precioUnitario: Double
+    var costoUnitario: Double
+    var composicion: [Componente]
+
+    var subtotal: Double { cantidad * precioUnitario }
+
+    enum CodingKeys: String, CodingKey {
+        case concepto, cantidad, composicion
+        case precioUnitario = "precio_unitario", costoUnitario = "costo_unitario"
+    }
+}
+
+struct PeticionGuardar: Encodable {
+    let cliente: String
+    let estado: String
+    let pagoInicial: Double
+    let envio: Double
+    let descuentoPorcentaje: Double
+    let taxPercent: Double
+    let items: [ProductoCarrito]
+
+    enum CodingKeys: String, CodingKey {
+        case cliente, estado, envio, items
+        case pagoInicial = "pago_inicial", descuentoPorcentaje = "descuento_porcentaje", taxPercent = "tax_percent"
+    }
+}
+
+struct IdRespuesta: Decodable { let id: Int }
+
+/// Vista previa del total con la misma fórmula que el servidor (services/cotizador_service.py).
+/// El total definitivo lo calcula y guarda el servidor.
+struct Totales {
+    let subtotal: Double
+    let descuento: Double
+    let envio: Double
+    let impuestos: Double
+    let total: Double
+
+    init(productos: [ProductoCarrito], descuentoPct: Double, envio: Double, ivaPct: Double) {
+        let sub = (productos.reduce(0) { $0 + $1.subtotal } * 100).rounded() / 100
+        let desc = min((sub * descuentoPct / 100 * 100).rounded() / 100, sub)
+        let base = sub - desc + envio
+        let iva = base * ivaPct / 100
+        subtotal = sub
+        descuento = desc
+        self.envio = envio
+        impuestos = iva
+        total = (((base + iva) * 100).rounded() / 100).rounded(.up)
+    }
+}
+
+// MARK: - Detalle (GET /cotizaciones/<id>)
+
+struct CotizacionDetalle: Decodable {
+    struct Item: Decodable {
+        let concepto: String
+        let cantidad: Double?
+        let precioUnitario: Double?
+        let subtotal: Double?
+        let esCortesia: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case concepto, cantidad, subtotal
+            case precioUnitario = "precio_unitario", esCortesia = "es_cortesia"
+        }
+    }
+
+    let id: Int
+    let cliente: String?
+    let fecha: String?
+    let vence: String?
+    let estado: String
+    let subtotal: Double?
+    let envio: Double?
+    let descuentoMonto: Double?
+    let impuestos: Double?
+    let total: Double?
+    let montoPagado: Double?
+    let saldoPendiente: Double?
+    let ticketUrl: String
+    let items: [Item]
+
+    enum CodingKeys: String, CodingKey {
+        case id, cliente, fecha, vence, estado, subtotal, envio, impuestos, total, items
+        case descuentoMonto = "descuento_monto", montoPagado = "monto_pagado"
+        case saldoPendiente = "saldo_pendiente", ticketUrl = "ticket_url"
+    }
+}
+
+// MARK: - Inventario y configuración (GET/POST/PUT/DELETE /materiales, /equipos, /configuracion)
+
+struct MaterialDetalle: Codable, Identifiable, Hashable {
+    let id: Int
+    var nombre: String
+    var precioCompra: Double
+    var cantidadPaquete: Double
+    var precioUnitario: Double
+    var unidad: String
+    var stockActual: Double
+    var stockMinimo: Double
+
+    enum CodingKeys: String, CodingKey {
+        case id, nombre, unidad
+        case precioCompra = "precio_compra", cantidadPaquete = "cantidad_paquete"
+        case precioUnitario = "precio_unitario", stockActual = "stock_actual", stockMinimo = "stock_minimo"
+    }
+
+    var unidadCorta: String { unidad == "pieza" ? "pza" : unidad }
+}
+
+struct ListaMateriales: Decodable { let materiales: [MaterialDetalle] }
+struct ListaEquipos: Decodable { let equipos: [Equipo] }
+
+struct GastoFijo: Codable, Identifiable, Hashable {
+    let id: Int
+    let nombre: String
+    let montoMensual: Double
+    let activo: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, nombre, activo, montoMensual = "monto_mensual"
+    }
+}
+
+struct ConfiguracionNegocio: Codable, Equatable {
+    var nombreEmpresa: String
+    var slogan: String
+    var website: String
+    var notasTicket: String
+    var margenGanancia: Double
+    var porcentajeGastosOperativos: Double
+    var manoObraActiva: Bool
+    var salarioDeseado: Double
+    var horasSemanales: Double
+    var inventarioActivo: Bool
+    var ticketBw: Bool
+    let costoPorHora: Double?
+    let gastosFijos: [GastoFijo]?
+    let totalGastosFijos: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case slogan, website
+        case nombreEmpresa = "nombre_empresa", notasTicket = "notas_ticket"
+        case margenGanancia = "margen_ganancia", porcentajeGastosOperativos = "porcentaje_gastos_operativos"
+        case manoObraActiva = "mano_obra_activa", salarioDeseado = "salario_deseado"
+        case horasSemanales = "horas_semanales", inventarioActivo = "inventario_activo", ticketBw = "ticket_bw"
+        case costoPorHora = "costo_por_hora", gastosFijos = "gastos_fijos", totalGastosFijos = "total_gastos_fijos"
+    }
+}
+
+/// Solo los campos que la app manda al guardar.
+struct PeticionConfiguracion: Encodable {
+    let nombreEmpresa: String
+    let slogan: String
+    let website: String
+    let notasTicket: String
+    let margenGanancia: Double
+    let porcentajeGastosOperativos: Double
+    let manoObraActiva: Bool
+    let salarioDeseado: Double
+    let horasSemanales: Double
+    let inventarioActivo: Bool
+    let ticketBw: Bool
+
+    init(_ c: ConfiguracionNegocio) {
+        nombreEmpresa = c.nombreEmpresa; slogan = c.slogan; website = c.website; notasTicket = c.notasTicket
+        margenGanancia = c.margenGanancia; porcentajeGastosOperativos = c.porcentajeGastosOperativos
+        manoObraActiva = c.manoObraActiva; salarioDeseado = c.salarioDeseado; horasSemanales = c.horasSemanales
+        inventarioActivo = c.inventarioActivo; ticketBw = c.ticketBw
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case slogan, website
+        case nombreEmpresa = "nombre_empresa", notasTicket = "notas_ticket"
+        case margenGanancia = "margen_ganancia", porcentajeGastosOperativos = "porcentaje_gastos_operativos"
+        case manoObraActiva = "mano_obra_activa", salarioDeseado = "salario_deseado"
+        case horasSemanales = "horas_semanales", inventarioActivo = "inventario_activo", ticketBw = "ticket_bw"
+    }
+}
