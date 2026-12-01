@@ -115,6 +115,24 @@ struct CuentaView: View {
                     enlace("Mis clientes", "Fichas con contacto, origen, notas y sus folios", icono: "person.2.fill") {
                         ClientesView()
                     }
+                    if sesion.perfil?.plan.proActivo == false {
+                        HStack(spacing: 12) {
+                            Image(systemName: "qrcode").foregroundStyle(Tema.textoSuave)
+                                .frame(width: 38, height: 38)
+                                .background(Tema.caja, in: .rect(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Generador de QR").font(.nunito(16, .heavy)).foregroundStyle(Tema.textoSuave)
+                                Text("Disponible con tu plan activo").font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                            }
+                            Spacer()
+                            Image(systemName: "lock.fill").foregroundStyle(Tema.textoSuave)
+                        }
+                        .tarjeta()
+                    } else {
+                        enlace("Generador de QR", "Para tus links, redes sociales o textos", icono: "qrcode") {
+                            QRView()
+                        }
+                    }
                     enlace("Logística y envíos", "Punto de despacho, tarifas por km y paquetería", icono: "truck.box.fill") {
                         LogisticaView()
                     }

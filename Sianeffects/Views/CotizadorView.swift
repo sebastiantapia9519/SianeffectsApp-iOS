@@ -57,6 +57,9 @@ struct CotizadorView: View {
     @State private var sugerenciasCliente: [Cliente] = []
     /// Nombre de la ficha ligada (editandoClienteId); si el texto cambia, se suelta.
     @State private var nombreClienteLigado: String?
+    /// "Fecha de la venta (opcional)" de la web: para registrar una venta de otro día.
+    @State private var otraFecha = false
+    @State private var fechaVenta = Date()
 
     // Diálogos
     @State private var editarPrecio = false
@@ -718,6 +721,29 @@ struct CotizadorView: View {
             }
             .task(id: cliente) { await buscarClientes() }
 
+            if editandoId == nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(isOn: $otraFecha.animation(.snappy)) {
+                        Label("La venta fue otro día", systemImage: "calendar")
+                            .font(.nunito(15, .bold)).foregroundStyle(Tema.texto)
+                    }
+                    .tint(Tema.turquesa)
+                    if otraFecha {
+                        DatePicker("Fecha de la venta", selection: $fechaVenta,
+                                   in: Calendar.mexico.date(byAdding: .year, value: -5, to: .now)!...Date.now,
+                                   displayedComponents: .date)
+                            .font(.nunito(15, .semibold))
+                            .environment(\.locale, Locale(identifier: "es_MX"))
+                            .environment(\.timeZone, TimeZone(identifier: "America/Mexico_City")!)
+                        Text("Se guarda con esa fecha en tu historial y en Mi Resumen.")
+                            .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .background(Tema.tarjeta, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.borde, lineWidth: 1))
+            }
+
             if let errorGuardar {
                 Text(errorGuardar).font(.nunito(13, .semibold)).foregroundStyle(.red)
             }
@@ -853,7 +879,8 @@ struct CotizadorView: View {
             envio: envio,
             descuentoPorcentaje: descuentoPct,
             taxPercent: conIVA ? ivaPct : 0,
-            items: carrito
+            items: carrito,
+            fechaVenta: (otraFecha && editandoId == nil) ? Self.diaMexico(fechaVenta) : nil
         )
         do {
             let respuesta: IdRespuesta = try await APIClient.shared.post("cotizaciones", token: sesion.token, cuerpo: cuerpo)
@@ -864,6 +891,15 @@ struct CotizadorView: View {
             sesion.manejar(error)
             errorGuardar = error.localizedDescription
         }
+    }
+
+    /// "YYYY-MM-DD" del día en México (lo que espera el servidor).
+    static func diaMexico(_ fecha: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/Mexico_City")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: fecha)
     }
 
     /// Vacía el carrito y sale del modo edición.
@@ -878,6 +914,8 @@ struct CotizadorView: View {
         editandoClienteId = nil
         nombreClienteLigado = nil
         sugerenciasCliente = []
+        otraFecha = false
+        fechaVenta = Date()
         errorGuardar = nil
     }
 

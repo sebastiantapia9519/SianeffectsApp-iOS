@@ -137,10 +137,12 @@ struct PeticionGuardar: Encodable {
     let descuentoPorcentaje: Double
     let taxPercent: Double
     let items: [ProductoCarrito]
+    /// "YYYY-MM-DD" si la venta fue otro día (solo días pasados; al editar se conserva la original).
+    var fechaVenta: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, cliente, estado, envio, items
-        case clienteId = "cliente_id"
+        case clienteId = "cliente_id", fechaVenta = "fecha_venta"
         case pagoInicial = "pago_inicial", descuentoPorcentaje = "descuento_porcentaje", taxPercent = "tax_percent"
     }
 }

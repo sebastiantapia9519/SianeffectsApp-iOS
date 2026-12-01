@@ -91,6 +91,9 @@ struct MiResumenView: View {
     @State private var error: String?
     @State private var verHistorico = false
     @State private var diaElegido: String?
+    @State private var descargandoExcel = false
+    @State private var errorExcel: String?
+    @State private var avisoPlan = false
 
     private static let meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
                                 "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -115,6 +118,7 @@ struct MiResumenView: View {
                     clientes(datos.topClientes)
                     if datos.inventarioActivo { stock(datos.stockBajo) }
                     calendario(datos)
+                    botonExcel
                 } else if let error {
                     ContentUnavailableView {
                         Label("No se pudo cargar", systemImage: "wifi.exclamationmark")
@@ -429,6 +433,47 @@ struct MiResumenView: View {
     }
 
     // MARK: Calendario
+
+    /// "Descargar Excel" de la web: todas tus ventas en Resumen, Tickets y Productos.
+    private var botonExcel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                if sesion.perfil?.plan.proActivo == false { avisoPlan = true } else { Task { await descargarExcel() } }
+            } label: {
+                if descargandoExcel {
+                    ProgressView()
+                } else {
+                    Label("Descargar Excel de todas mis ventas", systemImage: "tablecells")
+                }
+            }
+            .buttonStyle(BotonContorno(color: Tema.verde))
+            .disabled(descargandoExcel)
+            Text("Incluye un resumen, cada ticket y cada producto vendido. Lo puedes guardar en Archivos o mandarlo por WhatsApp o correo.")
+                .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+            if let errorExcel {
+                Text(errorExcel).font(.nunito(13, .semibold)).foregroundStyle(.red)
+            }
+        }
+        .alert("Tu plan venció", isPresented: $avisoPlan) {
+            Button("Entendido", role: .cancel) {}
+        } message: {
+            Text("Puedes ver tu resumen, pero para descargar el Excel necesitas tu plan activo.")
+        }
+    }
+
+    private func descargarExcel() async {
+        descargandoExcel = true
+        errorExcel = nil
+        defer { descargandoExcel = false }
+        do {
+            let url = try await APIClient.shared.descargarArchivo(
+                "reportes/excel", token: sesion.token, nombrePorDefecto: "Reporte_Sianeffects.xlsx")
+            CompartirTicket.presentarArchivo(url)
+        } catch {
+            sesion.manejar(error)
+            errorExcel = (error as? APIError)?.mensaje ?? error.localizedDescription
+        }
+    }
 
     private func calendario(_ d: ResumenFinanciero) -> some View {
         let cal = Calendar.mexico

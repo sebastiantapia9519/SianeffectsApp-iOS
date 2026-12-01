@@ -242,8 +242,11 @@ struct LineaPunteada: View {
 @MainActor
 enum CompartirTicket {
     static func presentar(_ imagen: UIImage, titulo: String) {
-        let item = ItemImagen(imagen: imagen, titulo: titulo)
-        let hoja = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        presentarItems([ItemImagen(imagen: imagen, titulo: titulo)])
+    }
+
+    static func presentarItems(_ items: [Any]) {
+        let hoja = UIActivityViewController(activityItems: items, applicationActivities: nil)
         guard let escena = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.activationState == .foregroundActive }) ?? UIApplication.shared.connectedScenes.first as? UIWindowScene,
@@ -256,6 +259,11 @@ enum CompartirTicket {
             pop.permittedArrowDirections = []
         }
         arriba.present(hoja, animated: true)
+    }
+
+    /// Comparte un archivo ya guardado (Excel, etc.): Guardar en Archivos, WhatsApp, Mail…
+    static func presentarArchivo(_ url: URL) {
+        presentarItems([url])
     }
 
     /// Entrega la imagen y pone el título y la miniatura arriba de la hoja.

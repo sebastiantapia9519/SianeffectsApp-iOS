@@ -62,6 +62,39 @@ struct APIClient {
         try await enviar(ruta, metodo: "DELETE", token: token, cuerpo: cuerpo)
     }
 
+    /// Descarga un archivo (p. ej. el Excel) y lo deja en una carpeta temporal con su nombre.
+    func descargarArchivo(_ ruta: String, token: String?, nombrePorDefecto: String) async throws -> URL {
+        var peticion = URLRequest(url: baseURL.appending(path: ruta))
+        peticion.timeoutInterval = 60
+        if let token { peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let datos: Data
+        let respuesta: URLResponse
+        do {
+            (datos, respuesta) = try await URLSession.shared.data(for: peticion)
+        } catch {
+            throw APIError(mensaje: "No hay conexión con el servidor. Revisa tu internet.", code: "SIN_CONEXION", status: 0)
+        }
+        let http = respuesta as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let cuerpo = try? JSONDecoder().decode(ErrorBody.self, from: datos)
+            throw APIError(mensaje: cuerpo?.error ?? "Ocurrió un error (\(status)). Intenta de nuevo.",
+                           code: cuerpo?.code, status: status, recetas: nil)
+        }
+        // Nombre que manda el servidor en Content-Disposition (filename=...)
+        var nombre = nombrePorDefecto
+        if let disp = http?.value(forHTTPHeaderField: "Content-Disposition"),
+           let r = disp.range(of: "filename=") {
+            let n = disp[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: "\"; "))
+            if !n.isEmpty, !n.contains("/") { nombre = n }
+        }
+        let carpeta = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        let url = carpeta.appending(path: nombre)
+        try datos.write(to: url, options: .atomic)
+        return url
+    }
+
     /// Sube un archivo como multipart/form-data (p. ej. el logo del negocio).
     func subirArchivo<T: Decodable>(_ ruta: String, token: String?, campo: String, nombre: String,
                                     tipo: String, datos archivo: Data) async throws -> T {
