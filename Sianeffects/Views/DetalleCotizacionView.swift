@@ -77,11 +77,8 @@ struct DetalleCotizacionView: View {
     private func botones(_ d: CotizacionDetalle) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 15) {
-                if let imagen, let png = imagen.pngData() {
-                    ShareLink(
-                        item: TicketImagen(png: png, nombre: "Ticket_\(String(format: "%04d", d.id)).png"),
-                        preview: SharePreview(titulo, image: Image(uiImage: imagen))
-                    ) {
+                if let imagen {
+                    Button { CompartirTicket.presentar(imagen, titulo: titulo) } label: {
                         Label("Compartir", systemImage: "square.and.arrow.up")
                             .font(.nunito(16, .heavy))
                             .foregroundStyle(.white)

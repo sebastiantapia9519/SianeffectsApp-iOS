@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import LinkPresentation
 
 /// Copia de templates/ticket.html: mismo tamaño (320 pt), colores, letras y textos.
 /// Siempre es blanco (es un documento), aunque la app esté en modo oscuro.
@@ -235,16 +236,43 @@ struct LineaPunteada: View {
 
 // MARK: - Imagen para compartir
 
-/// PNG del ticket listo para WhatsApp, Mensajes, Fotos, AirDrop…
-struct TicketImagen: Transferable {
-    let png: Data
-    let nombre: String
+/// Hoja de compartir de iOS con la imagen del ticket.
+/// Se manda el UIImage ya dibujado (no un archivo que se genera al vuelo): con ShareLink +
+/// FileRepresentation, WhatsApp abría su pantalla en negro y no mandaba nada.
+@MainActor
+enum CompartirTicket {
+    static func presentar(_ imagen: UIImage, titulo: String) {
+        let item = ItemImagen(imagen: imagen, titulo: titulo)
+        let hoja = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        guard let escena = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }) ?? UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              var arriba = escena.windows.first(where: \.isKeyWindow)?.rootViewController ?? escena.windows.first?.rootViewController
+        else { return }
+        while let siguiente = arriba.presentedViewController { arriba = siguiente }
+        if let pop = hoja.popoverPresentationController {
+            pop.sourceView = arriba.view
+            pop.sourceRect = CGRect(x: arriba.view.bounds.midX, y: arriba.view.bounds.maxY - 80, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        arriba.present(hoja, animated: true)
+    }
 
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .png) { imagen in
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(imagen.nombre)
-            try imagen.png.write(to: url, options: .atomic)
-            return SentTransferredFile(url)
+    /// Entrega la imagen y pone el título y la miniatura arriba de la hoja.
+    private final class ItemImagen: NSObject, UIActivityItemSource {
+        let imagen: UIImage
+        let titulo: String
+        init(imagen: UIImage, titulo: String) { self.imagen = imagen; self.titulo = titulo }
+
+        func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { imagen }
+        func activityViewController(_ c: UIActivityViewController, itemForActivityType t: UIActivity.ActivityType?) -> Any? { imagen }
+        func activityViewController(_ c: UIActivityViewController, subjectForActivityType t: UIActivity.ActivityType?) -> String { titulo }
+        func activityViewControllerLinkMetadata(_ c: UIActivityViewController) -> LPLinkMetadata? {
+            let m = LPLinkMetadata()
+            m.title = titulo
+            m.imageProvider = NSItemProvider(object: imagen)
+            m.iconProvider = NSItemProvider(object: imagen)
+            return m
         }
     }
 }
@@ -260,6 +288,17 @@ extension TicketVista {
         let renderer = ImageRenderer(content: contenido)
         renderer.scale = 3
         renderer.isOpaque = true
-        return renderer.uiImage
+        guard let crudo = renderer.uiImage else { return nil }
+        // Se vuelve a dibujar en sRGB normal de 8 bits: algunas apps (WhatsApp) muestran en negro
+        // las imágenes de rango extendido que puede entregar ImageRenderer.
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = crudo.scale
+        formato.opaque = true
+        formato.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: crudo.size, format: formato).image { _ in
+            UIColor.white.setFill()
+            UIRectFill(CGRect(origin: .zero, size: crudo.size))
+            crudo.draw(at: .zero)
+        }
     }
 }
