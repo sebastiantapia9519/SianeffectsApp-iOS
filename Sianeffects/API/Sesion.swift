@@ -16,6 +16,11 @@ final class Sesion {
     private(set) var token: String?
     /// Sube cuando cambian materiales, equipos o configuración, para que el cotizador recargue.
     var versionCatalogo = 0
+    /// Lo que muestra la campanita de arriba.
+    private(set) var notificaciones: [Notificacion] = []
+    private var ultimaCargaAvisos: Date?
+    /// Una pantalla pide cambiar de pestaña (p. ej. un aviso de stock abre Inventario).
+    var irAPestana: InicioView.Pestana?
 
     private let api = APIClient.shared
 
@@ -95,6 +100,21 @@ final class Sesion {
         }
     }
 
+    /// Recarga la campanita; `forzar` ignora el tope de una vez cada 60 s.
+    func cargarNotificaciones(forzar: Bool = false) async {
+        guard let token else { return }
+        if !forzar, let ultima = ultimaCargaAvisos, Date().timeIntervalSince(ultima) < 60 { return }
+        ultimaCargaAvisos = Date()
+        if let r: ListaNotificaciones = try? await api.get("notificaciones", token: token) {
+            notificaciones = r.notificaciones
+        }
+    }
+
+    func cerrarNotificacion(_ aviso: Notificacion) async throws {
+        let r: ListaNotificaciones = try await api.post("notificaciones/\(aviso.id)/cerrar", token: token, cuerpo: Vacio())
+        notificaciones = r.notificaciones
+    }
+
     func cerrarSesion() async {
         if let token {
             let _: OkRespuesta? = try? await api.post("auth/logout", token: token, cuerpo: Vacio())
@@ -121,6 +141,8 @@ final class Sesion {
         Keychain.borrarToken()
         token = nil
         perfil = nil
+        notificaciones = []
+        ultimaCargaAvisos = nil
         estado = .sinSesion
     }
 }

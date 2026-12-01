@@ -4,6 +4,8 @@ import SwiftUI
 struct InicioView: View {
     enum Pestana: Hashable { case cotizador, historial, inventario, cuenta }
 
+    @Environment(Sesion.self) private var sesion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var pestana: Pestana = .cotizador
     @State private var rutaHistorial: [Int] = []
     @State private var recargaHistorial = 0
@@ -38,5 +40,11 @@ struct InicioView: View {
             }
         }
         .tint(Tema.rosa)
+        .onChange(of: sesion.irAPestana) { _, destino in
+            if let destino { pestana = destino; sesion.irAPestana = nil }
+        }
+        .onChange(of: scenePhase) { _, fase in
+            if fase == .active { Task { await sesion.cargarNotificaciones() } }
+        }
     }
 }

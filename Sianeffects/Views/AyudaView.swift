@@ -77,6 +77,7 @@ struct AyudaView: View {
                  intro: "Durante la prueba gratis y con plan PRO activo puedes usar todo.",
                  puntos: [
                     ("Plan vencido", "Puedes seguir viendo tu historial e inventario, pero no crear ni editar."),
+                    ("Notificaciones", "La campanita de arriba te avisa del stock bajo, cuando tu plan está por vencer y de las novedades de Sianeffects. Toca un aviso de stock para ir a Inventario, o la ✕ para quitar un mensaje."),
                     ("Renovar", "La suscripción se maneja desde la web, en Cuenta → Mi Suscripción."),
                  ]),
     ]

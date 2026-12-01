@@ -28,11 +28,30 @@ struct Usuario: Codable, Hashable {
 struct Negocio: Codable, Hashable {
     let nombre: String?
     let logoUrl: String?
+    let icono: String?
     let manoObraEnMinutos: Bool
 
     enum CodingKeys: String, CodingKey {
-        case nombre, logoUrl = "logo_url", manoObraEnMinutos = "mano_obra_en_minutos"
+        case nombre, icono, logoUrl = "logo_url", manoObraEnMinutos = "mano_obra_en_minutos"
     }
+}
+
+/// GET /notificaciones: stock bajo, plan por vencer, mensajes y anuncios (como la campanita de la web).
+struct Notificacion: Codable, Identifiable, Hashable {
+    let id: String
+    let tipo: String          // stock · plan · mensaje · anuncio
+    let nivel: String         // danger · warning · info · success
+    let titulo: String
+    let mensaje: String
+    let url: String?
+    let red: String?          // instagram, tiktok, whatsapp… (para el ícono)
+    let destino: String?      // inventario · cuenta
+    let cerrable: Bool
+    let fecha: String?
+}
+
+struct ListaNotificaciones: Codable {
+    let notificaciones: [Notificacion]
 }
 
 /// Respuesta de GET /me

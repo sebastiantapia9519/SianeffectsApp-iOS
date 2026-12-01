@@ -283,25 +283,42 @@ extension LabelStyle where Self == IconoCompactoLabelStyle {
 
 struct BarraMarca: ViewModifier {
     @Environment(Sesion.self) private var sesion
+    @State private var viendoAvisos = false
 
     func body(content: Content) -> some View {
         content
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack(spacing: 8) {
-                    Text("🎨").font(.system(size: 20))
+                    marca
                     Text(nombreNegocio)
                         .font(.nunito(21, .heavy))
                         .foregroundStyle(Tema.rosa)
                         .lineLimit(1)
                     Spacer()
-                    Image(systemName: "bell.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(Tema.texto)
-                        .accessibilityHidden(true)
+                    Button { viendoAvisos = true } label: {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(Tema.texto)
+                            .frame(width: 36, height: 36)
+                            .overlay(alignment: .topTrailing) {
+                                if !sesion.notificaciones.isEmpty {
+                                    Text("\(min(sesion.notificaciones.count, 99))")
+                                        .font(.system(size: 10, weight: .heavy))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .frame(minWidth: 17, minHeight: 17)
+                                        .background(Color(hex: 0xDC3545), in: .capsule)
+                                        .offset(x: 2, y: -1)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(sesion.notificaciones.isEmpty
+                        ? "Notificaciones" : "Notificaciones, \(sesion.notificaciones.count) nuevas")
                 }
                 .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .padding(.vertical, 8)
                 .background {
                     Tema.tarjeta
                         .ignoresSafeArea(edges: .top)
@@ -311,6 +328,28 @@ struct BarraMarca: ViewModifier {
                     Rectangle().fill(Tema.rosa.opacity(0.12)).frame(height: 2)
                 }
             }
+            .task { await sesion.cargarNotificaciones() }
+            .sheet(isPresented: $viendoAvisos) {
+                NotificacionesView()
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+    }
+
+    /// El logo del negocio o su emoji, como el navbar de la web.
+    @ViewBuilder
+    private var marca: some View {
+        if let s = sesion.perfil?.negocio.logoUrl, !s.isEmpty, let url = URL(string: s) {
+            AsyncImage(url: url) { img in
+                img.resizable().scaledToFill()
+            } placeholder: {
+                Text(sesion.perfil?.negocio.icono ?? "🎨").font(.system(size: 20))
+            }
+            .frame(width: 28, height: 28)
+            .clipShape(.circle)
+        } else {
+            Text(sesion.perfil?.negocio.icono ?? "🎨").font(.system(size: 20))
+        }
     }
 
     private var nombreNegocio: String {
