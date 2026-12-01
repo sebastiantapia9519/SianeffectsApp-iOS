@@ -62,8 +62,23 @@ struct APIClient {
         try await enviar(ruta, metodo: "DELETE", token: token, cuerpo: cuerpo)
     }
 
+    /// Sube un archivo como multipart/form-data (p. ej. el logo del negocio).
+    func subirArchivo<T: Decodable>(_ ruta: String, token: String?, campo: String, nombre: String,
+                                    tipo: String, datos archivo: Data) async throws -> T {
+        let limite = "Sian-\(UUID().uuidString)"
+        var cuerpo = Data()
+        cuerpo.append(Data("--\(limite)\r\n".utf8))
+        cuerpo.append(Data("Content-Disposition: form-data; name=\"\(campo)\"; filename=\"\(nombre)\"\r\n".utf8))
+        cuerpo.append(Data("Content-Type: \(tipo)\r\n\r\n".utf8))
+        cuerpo.append(archivo)
+        cuerpo.append(Data("\r\n--\(limite)--\r\n".utf8))
+        return try await enviar(ruta, metodo: "POST", token: token, cuerpo: Optional<Vacio>.none,
+                                crudo: (cuerpo, "multipart/form-data; boundary=\(limite)"))
+    }
+
     private func enviar<T: Decodable, B: Encodable>(
-        _ ruta: String, metodo: String, token: String?, query: [String: String] = [:], cuerpo: B?
+        _ ruta: String, metodo: String, token: String?, query: [String: String] = [:], cuerpo: B?,
+        crudo: (Data, String)? = nil
     ) async throws -> T {
         var componentes = URLComponents(url: baseURL.appending(path: ruta), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
@@ -80,6 +95,11 @@ struct APIClient {
         if let cuerpo {
             peticion.setValue("application/json", forHTTPHeaderField: "Content-Type")
             peticion.httpBody = try JSONEncoder().encode(cuerpo)
+        }
+        if let crudo {
+            peticion.setValue(crudo.1, forHTTPHeaderField: "Content-Type")
+            peticion.httpBody = crudo.0
+            peticion.timeoutInterval = 60
         }
 
         let datos: Data

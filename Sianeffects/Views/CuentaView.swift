@@ -16,6 +16,7 @@ struct CuentaView: View {
                     .padding(.top, 8)
 
                     if let perfil = sesion.perfil {
+                        NavigationLink { PerfilView() } label: {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 14) {
                                 Text(String(perfil.username.prefix(1)).uppercased())
@@ -27,6 +28,9 @@ struct CuentaView: View {
                                     Text(perfil.username).font(.nunito(18, .heavy)).foregroundStyle(Tema.texto)
                                     Text(perfil.email).font(.nunito(13)).foregroundStyle(Tema.textoSuave)
                                 }
+                                Spacer()
+                                Text("Editar").font(.nunito(13, .heavy)).foregroundStyle(Tema.rosa)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Tema.textoSuave)
                             }
                             if let negocio = perfil.negocio.nombre ?? perfil.companyName, !negocio.isEmpty {
                                 Divider()
@@ -34,6 +38,8 @@ struct CuentaView: View {
                             }
                         }
                         .tarjeta()
+                        }
+                        .buttonStyle(.plain)
 
                         VStack(alignment: .leading, spacing: 10) {
                             Rotulo(texto: "Plan", icono: "star.fill")
@@ -103,6 +109,9 @@ struct CuentaView: View {
                     }
                     .buttonStyle(.plain)
 
+                    enlace("Contraseña", "Cámbiala cuando quieras", icono: "lock.fill") {
+                        CambiarPasswordView()
+                    }
                     enlace("Mis clientes", "Fichas con contacto, origen, notas y sus folios", icono: "person.2.fill") {
                         ClientesView()
                     }

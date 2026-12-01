@@ -310,6 +310,8 @@ struct ConfiguracionNegocio: Codable, Equatable {
     var horasSemanales: Double
     var inventarioActivo: Bool
     var ticketBw: Bool
+    var iconoEmpresa: String?
+    var logoUrl: String?
     let costoPorHora: Double?
     let gastosFijos: [GastoFijo]?
     let totalGastosFijos: Double?
@@ -321,6 +323,7 @@ struct ConfiguracionNegocio: Codable, Equatable {
         case manoObraActiva = "mano_obra_activa", salarioDeseado = "salario_deseado"
         case horasSemanales = "horas_semanales", inventarioActivo = "inventario_activo", ticketBw = "ticket_bw"
         case costoPorHora = "costo_por_hora", gastosFijos = "gastos_fijos", totalGastosFijos = "total_gastos_fijos"
+        case iconoEmpresa = "icono_empresa", logoUrl = "logo_url"
     }
 }
 
@@ -337,12 +340,13 @@ struct PeticionConfiguracion: Encodable {
     let horasSemanales: Double
     let inventarioActivo: Bool
     let ticketBw: Bool
+    let iconoEmpresa: String?
 
     init(_ c: ConfiguracionNegocio) {
         nombreEmpresa = c.nombreEmpresa; slogan = c.slogan; website = c.website; notasTicket = c.notasTicket
         margenGanancia = c.margenGanancia; porcentajeGastosOperativos = c.porcentajeGastosOperativos
         manoObraActiva = c.manoObraActiva; salarioDeseado = c.salarioDeseado; horasSemanales = c.horasSemanales
-        inventarioActivo = c.inventarioActivo; ticketBw = c.ticketBw
+        inventarioActivo = c.inventarioActivo; ticketBw = c.ticketBw; iconoEmpresa = c.iconoEmpresa
     }
 
     enum CodingKeys: String, CodingKey {
@@ -351,6 +355,7 @@ struct PeticionConfiguracion: Encodable {
         case margenGanancia = "margen_ganancia", porcentajeGastosOperativos = "porcentaje_gastos_operativos"
         case manoObraActiva = "mano_obra_activa", salarioDeseado = "salario_deseado"
         case horasSemanales = "horas_semanales", inventarioActivo = "inventario_activo", ticketBw = "ticket_bw"
+        case iconoEmpresa = "icono_empresa"
     }
 }
 

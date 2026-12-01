@@ -68,6 +68,12 @@ struct ConfiguracionView: View {
             }
 
             seccion("Identidad del Negocio", "Cómo te ven tus clientes", icono: "storefront.fill", color: Tema.rosa) {
+                LogoNegocioEditor(config: c, soloLectura: soloLectura) { url in
+                    // El logo ya quedó guardado en el servidor: no cuenta como cambio pendiente
+                    original?.logoUrl = url
+                    if url == nil { original?.iconoEmpresa = c.wrappedValue.iconoEmpresa }
+                    Task { await sesion.refrescarPerfil() }
+                }
                 campoTexto("Nombre de la Empresa", c.nombreEmpresa, placeholder: "Mi Negocio")
                 campoTexto("Slogan o Giro", c.slogan, placeholder: "Ej. Regalos personalizados")
                 campoTexto("Sitio web o red social", c.website, placeholder: "instagram.com/minegocio")
@@ -171,7 +177,7 @@ struct ConfiguracionView: View {
                 Text(error).font(.nunito(13, .semibold)).foregroundStyle(.red)
             }
 
-            Text("El logo, los envíos y el modo oscuro se cambian desde la web. La app usa el modo claro u oscuro de tu iPhone.")
+            Text("La app usa el modo claro u oscuro de tu iPhone (o el que elijas en Cuenta → Apariencia).")
                 .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
                 .padding(.bottom, 70)
         }

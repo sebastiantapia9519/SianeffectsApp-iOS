@@ -20,7 +20,7 @@ struct AyudaView: View {
                     ("Notas del ticket", "Tus reglas: anticipos, tiempos de entrega o devoluciones. Salen hasta abajo en todos los tickets (máx. 150 letras)."),
                     ("Blanco y negro", "Actívalo si imprimes en impresora térmica."),
                  ],
-                 tip: "El logo por ahora se sube desde la web (Configuración → Mi Negocio)."),
+                 tip: "Tu logo o emoji se cambia en Cuenta → Configuración del negocio, arriba de todo."),
         Capitulo(emoji: "📦", titulo: "2. Inventario y equipos",
                  intro: "Antes de vender, registra tus materiales tal cual los compras en la pestaña Inventario.",
                  puntos: [
