@@ -60,6 +60,8 @@ struct AyudaView: View {
                     ("Vigencia y anular", "Extiende una cotización hasta un mes más, o anula un folio (si llevas inventario, el material regresa al stock)."),
                     ("Mi Resumen", "En Historial toca \"Mi Resumen\": cobrado, utilidad estimada, por cobrar, gráficas del mes y de 6 meses, productos más vendidos, mejores clientes y stock bajo. Cambia de mes con las flechas."),
                     ("Calendario", "Al final de Mi Resumen, toca un día con puntos para ver sus folios y abrir cualquiera."),
+                    ("Mis clientes", "En Cuenta → Mis clientes guarda teléfono, de dónde llegó y notas de cada cliente. Abre su ficha para ver sus folios, lo que te ha comprado y escribirle por WhatsApp."),
+                    ("Cliente en el carrito", "Al escribir el nombre aparecen tus clientes guardados: toca uno para ligar la venta a su ficha y no duplicarlo."),
                  ]),
         Capitulo(emoji: "🚚", titulo: "6. Envíos y logística",
                  intro: "Configura una vez tu punto de despacho y tarifas en Cuenta → Logística y envíos.",

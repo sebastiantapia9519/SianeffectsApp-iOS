@@ -53,6 +53,10 @@ struct CotizadorView: View {
     /// Folio que se está editando (al guardar se actualiza en lugar de crear uno nuevo).
     @State private var editandoId: Int?
     @State private var editandoClienteId: Int?
+    /// Clientes guardados que coinciden con lo que se escribe (para ligar la ficha y no duplicarla).
+    @State private var sugerenciasCliente: [Cliente] = []
+    /// Nombre de la ficha ligada (editandoClienteId); si el texto cambia, se suelta.
+    @State private var nombreClienteLigado: String?
 
     // Diálogos
     @State private var editarPrecio = false
@@ -665,12 +669,54 @@ struct CotizadorView: View {
             .padding(.vertical, 14)
             .background(Tema.tarjeta, in: .rect(cornerRadius: 12))
 
-            TextField("Nombre del Cliente", text: $cliente)
-                .font(.nunito(18, .bold))
-                .textContentType(.name)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    TextField("Nombre del Cliente", text: $cliente)
+                        .font(.nunito(18, .bold))
+                        .textContentType(.name)
+                    if editandoClienteId != nil {
+                        Image(systemName: "person.crop.circle.badge.checkmark")
+                            .foregroundStyle(Tema.verde)
+                            .accessibilityLabel("Cliente guardado")
+                    }
+                }
                 .padding(.horizontal, 16).padding(.vertical, 14)
                 .background(Tema.tarjeta, in: .rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.borde, lineWidth: 1))
+
+                if !sugerenciasCliente.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(sugerenciasCliente.prefix(4)) { c in
+                            Button {
+                                cliente = c.nombre
+                                editandoClienteId = c.id
+                                nombreClienteLigado = c.nombre
+                                sugerenciasCliente = []
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.fill").foregroundStyle(Tema.rosa)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(c.nombre).font(.nunito(15, .bold)).foregroundStyle(Tema.texto)
+                                        if !c.contacto.isEmpty || !c.plataforma.isEmpty {
+                                            Text([c.contacto, c.plataforma].filter { !$0.isEmpty }.joined(separator: " · "))
+                                                .font(.nunito(12)).foregroundStyle(Tema.textoSuave)
+                                        }
+                                    }
+                                    Spacer()
+                                    Text("\(c.ventasCount) folios").font(.nunito(11, .bold)).foregroundStyle(Tema.textoSuave)
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            if c.id != sugerenciasCliente.prefix(4).last?.id { Divider() }
+                        }
+                    }
+                    .background(Tema.tarjeta, in: .rect(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.borde, lineWidth: 1))
+                }
+            }
+            .task(id: cliente) { await buscarClientes() }
 
             if let errorGuardar {
                 Text(errorGuardar).font(.nunito(13, .semibold)).foregroundStyle(.red)
@@ -771,6 +817,27 @@ struct CotizadorView: View {
         accion()
     }
 
+    /// Sugiere fichas guardadas mientras se escribe el nombre (como el autocompletado de la web).
+    /// Si el nombre ya no es el de la ficha elegida, se suelta para no renombrarla por error.
+    private func buscarClientes() async {
+        let q = cliente.trimmingCharacters(in: .whitespaces)
+        if editandoClienteId != nil {
+            if nombreClienteLigado == q { sugerenciasCliente = []; return }
+            editandoClienteId = nil
+            nombreClienteLigado = nil
+        }
+        guard q.count >= 2, q.lowercased() != "cliente general" else { sugerenciasCliente = []; return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        do {
+            let r: ListaClientes = try await APIClient.shared.get("clientes", token: sesion.token, query: ["q": q])
+            guard !Task.isCancelled else { return }
+            sugerenciasCliente = r.clientes
+        } catch {
+            sugerenciasCliente = []
+        }
+    }
+
     private func guardar(estado: String, pago: Double) async {
         guardando = true
         guardandoComo = estado
@@ -809,6 +876,8 @@ struct CotizadorView: View {
         conIVA = false
         editandoId = nil
         editandoClienteId = nil
+        nombreClienteLigado = nil
+        sugerenciasCliente = []
         errorGuardar = nil
     }
 
@@ -833,6 +902,7 @@ struct CotizadorView: View {
         if iva > 0 { ivaPct = iva }
         editandoId = d.id
         editandoClienteId = d.clienteId
+        nombreClienteLigado = d.clienteId == nil ? nil : cliente
         errorGuardar = nil
     }
 

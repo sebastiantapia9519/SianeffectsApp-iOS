@@ -103,6 +103,9 @@ struct CuentaView: View {
                     }
                     .buttonStyle(.plain)
 
+                    enlace("Mis clientes", "Fichas con contacto, origen, notas y sus folios", icono: "person.2.fill") {
+                        ClientesView()
+                    }
                     enlace("Logística y envíos", "Punto de despacho, tarifas por km y paquetería", icono: "truck.box.fill") {
                         LogisticaView()
                     }
